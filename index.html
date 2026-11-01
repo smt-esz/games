@@ -119,6 +119,37 @@ td.neg{color:var(--danger)}
 sup.mark{font-size:9.5px;color:var(--danger);margin-left:1px}
 tr.editable td{cursor:pointer}
 
+/* Spielertabelle: Spieler als Zeilen */
+table.score.pt th:first-child,table.score.pt td:first-child{min-width:74px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+table.score.pt td:first-child{color:var(--text);font-weight:600;font-size:14px}
+table.score.pt th.rcol{color:var(--accent);cursor:pointer}
+table.score.pt .sumcol{position:sticky;right:0;background:var(--surface);font-size:17px;font-weight:750;border-left:1px solid var(--line)}
+table.score.pt th.sumcol{font-size:11.5px;font-weight:700;color:var(--muted)}
+table.score.pt tbody tr:last-child td{border-bottom:none}
+
+/* Regeln, eingeklappt */
+details.rules{margin-top:16px}
+details.rules>summary{list-style:none;cursor:pointer;font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;padding:4px 0}
+details.rules>summary::-webkit-details-marker{display:none}
+details.rules>summary::after{content:"▾";font-size:10px;opacity:.7}
+details.rules[open]>summary::after{content:"▴"}
+details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:4px 0 2px}
+.footlinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:2px}
+.footlinks button{font-size:12.5px;color:var(--muted);padding:7px 0;text-align:left}
+.footlinks button.quit{color:var(--danger);opacity:.75}
+
+/* Serie, Best of */
+.serie{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
+.pip-dot{width:26px;height:26px;border-radius:8px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-family:var(--mono)}
+.pip-dot.on{background:var(--accent);color:#0B0D10}
+
+/* Reihenfolge */
+.ordrow{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.ordrow .n{font-family:var(--mono);font-size:13px;color:var(--muted);min-width:18px}
+.ordrow .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ordrow .mv{width:38px;height:34px;border-radius:9px;background:var(--surface);font-size:15px}
+.ordrow.dealer{box-shadow:inset 3px 0 0 var(--accent)}
+
 /* Fortschritt */
 .progress{margin-top:12px}
 .progress .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
@@ -222,7 +253,7 @@ input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.4.0";
+const APP_VERSION = "2.5.1";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -234,6 +265,16 @@ function migrate(d){
   d.players = Array.isArray(d.players) ? d.players : [];
   d.matches = Array.isArray(d.matches) ? d.matches : [];
   if(!d.current) d.current = null;
+  if(d.current){
+    const c=d.current;
+    c.games = Array.isArray(c.games) ? c.games : [];
+    c.opts = c.opts || {};
+    if(c.opts.bestOf===undefined) c.opts.bestOf = 1;
+    if(c.opts.dealerOffset===undefined) c.opts.dealerOffset = 0;
+    if(!c.cats) c.cats = {};
+    if(!c.formula) c.formula = {};
+    if(!c.tally) c.tally = {};
+  }
   d.templates = Array.isArray(d.templates) ? d.templates : [];
   d.matches.forEach(m=>{
     m.names = m.names || {};
@@ -265,17 +306,39 @@ function cmpVer(a,b){
   }
   return 0;
 }
+let diag = null;
+async function grab(file, re){
+  const base = location.pathname.replace(/[^/]*$/, "");
+  const res = await fetch(base + file + "?cachebust=" + Date.now(), {cache:"no-store"});
+  if(!res.ok) throw new Error(file + " antwortet mit " + res.status);
+  const m = (await res.text()).match(re);
+  if(!m) throw new Error("In " + file + " steht keine Versionsnummer");
+  return m[1];
+}
 async function checkUpdate(loud){
-  if(location.protocol==="file:"){ if(loud) alert("Die Datei läuft lokal ohne Server. Update-Prüfung geht nur über eine Adresse mit http oder https."); return; }
+  if(location.protocol==="file:"){
+    diag = {local:true};
+    if(loud){ alert("Die App läuft als lokale Datei. Die Prüfung braucht eine Adresse mit http oder https."); render(); }
+    return;
+  }
   try{
-    const url = location.pathname + "?cachebust=" + Date.now();
-    const res = await fetch(url, {cache:"no-store"});
-    const txt = await res.text();
-    const m = txt.match(/APP_VERSION\s*=\s*"([0-9.]+)"/);
-    if(!m) throw new Error("Keine Versionsnummer gefunden");
-    if(cmpVer(m[1], APP_VERSION) > 0){ updateReady = m[1]; render(); }
-    else if(loud) alert("Version " + APP_VERSION + " ist aktuell.");
-  }catch(e){ if(loud) alert("Update-Prüfung fehlgeschlagen: " + e.message); }
+    const page = await grab("index.html", /APP_VERSION\s*=\s*"([0-9.]+)"/);
+    let worker = null;
+    try{ worker = await grab("sw.js", /VERSION\s*=\s*"([0-9.]+)"/); }catch(e){ worker = null; }
+    diag = {page, worker, running:APP_VERSION, when:new Date()};
+    if(cmpVer(page, APP_VERSION) > 0){ updateReady = page; render(); return; }
+    render();
+    if(loud){
+      if(worker && worker!==page)
+        alert("Achtung: Auf dem Server steht in der index.html die Version " + page +
+              ", in der sw.js aber " + worker + ".\n\nDie beiden Dateien gehören nicht zusammen. Lade beide noch einmal hoch.");
+      else alert("Version " + APP_VERSION + " ist aktuell.");
+    }
+  }catch(e){
+    diag = {error:e.message};
+    render();
+    if(loud) alert("Prüfung fehlgeschlagen: " + e.message);
+  }
 }
 function applyUpdate(){
   if("caches" in window){ caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{}); }
@@ -299,7 +362,7 @@ const GAMES = {
   wizard:{
     name:"Wizard", accent:"#A97BFF", pip:"W", mode:"wizard", min:3, max:6,
     sub:"Ansage und Stiche", dir:"high", bidRules:true,
-    rules:"Die Rundenzahl ergibt sich aus 60 Karten geteilt durch die Spielerzahl, also 20 Runden zu dritt, 15 zu viert, 12 zu fünft, 10 zu sechst. Die Ansagen dürfen zusammen nicht genau die Stichzahl der Runde ergeben, der Geber sagt zuletzt an und ist entsprechend eingeschränkt. Wer seine Ansage genau trifft, bekommt 20 Punkte plus 10 je gewonnenem Stich. Bei Abweichung gibt es 10 Minuspunkte je Stich Differenz. Höchste Summe gewinnt."
+    rules:"Die Rundenzahl ergibt sich aus 60 Karten geteilt durch die Spielerzahl, also 20 Runden zu dritt, 15 zu viert, 12 zu fünft, 10 zu sechst. Die Ansagen dürfen zusammen nie genau die Stichzahl der Runde ergeben; der Geber sagt zuletzt an, und gesperrt ist immer die Zahl, die die Summe aufgehen ließe. Wer seine Ansage genau trifft, bekommt 20 Punkte plus 10 je gewonnenem Stich. Bei Abweichung gibt es 10 Minuspunkte je Stich Differenz. Höchste Summe gewinnt."
   },
   qwirkle:{
     name:"Qwirkle", accent:"#22C07A", pip:"Q", mode:"tally", min:2, max:4,
@@ -321,7 +384,24 @@ const GAMES = {
       {k:"militaer", label:"Militär"},
       {k:"muenzen", label:"Münzen", div3:true}
     ],
+    tiebreak:["blau"], instant:true,
     rules:"Alle Kategorien werden addiert, Münzen zählen 1 Punkt je 3 Münzen abgerundet. Bei Gleichstand entscheiden die Punkte aus blauen Gebäuden. Militärischer und wissenschaftlicher Sieg beenden die Partie sofort."
+  },
+  targi:{
+    name:"Targi", accent:"#D8762E", pip:"TG", mode:"categories", min:2, max:2,
+    sub:"Endwertung", dir:"high",
+    keypad:{layout:"digits"},
+    cats:[
+      {k:"plaett", label:"Siegpunktplättchen"},
+      {k:"karten", label:"Punkte auf Stammeskarten"},
+      {k:"texte", label:"Punkte aus Kartentexten"},
+      {k:"reiheGleich", label:"Reihen, vier gleiche Symbole", mult:4},
+      {k:"reiheVersch", label:"Reihen, vier verschiedene", mult:2},
+      {k:"gold", label:"Gold, nur Gleichstand", noscore:true},
+      {k:"waren", label:"Waren, nur Gleichstand", noscore:true}
+    ],
+    tiebreak:["gold","waren"],
+    rules:"Gezählt werden die Siegpunktplättchen, die Silberkreuze auf den Stammeskarten und Zusatzpunkte aus Kartentexten. Jede vollständige Reihe aus vier Karten bringt 4 Punkte bei vier gleichen Symbolen und 2 Punkte bei vier verschiedenen; unvollständige Reihen und Reihen mit doppelten Symbolen zählen nicht. Waren und Gold geben keine Siegpunkte, bei Gleichstand entscheidet zuerst das Gold, dann die Warenmenge."
   },
   patchwork:{
     name:"Patchwork", accent:"#4FD1A1", pip:"PW", mode:"formula", min:2, max:2,
@@ -330,15 +410,15 @@ const GAMES = {
     rules:"Endpunkte = Knöpfe minus 2 je leerem Feld, plus 7 für das Bonusplättchen. Höchste Summe gewinnt, bei Gleichstand gewinnt, wer zuerst auf dem Zielfeld war."
   },
   monopolydeal:{
-    name:"Monopoly Deal", accent:"#35C46F", pip:"MD", mode:"winner", min:2, max:5,
-    sub:"Nur Sieger", rules:"Kein Punktesystem hinterlegt, es wird nur festgehalten, wer gewonnen hat."
+    name:"Monopoly Deal", accent:"#35C46F", pip:"MD", mode:"winner", min:2, max:5, bestOf:true,
+    sub:"Nur Sieger", rules:"Kein Punktesystem hinterlegt, es wird nur festgehalten, wer gewonnen hat. Auf Wunsch als Best of 3 oder Best of 5: die Partie zählt dann als ein Sieg für die Person, die zuerst die Mehrheit der Einzelspiele holt."
   },
   kittens:{
-    name:"Exploding Kittens", accent:"#FF5FA2", pip:"EK", mode:"winner", min:2, max:5,
-    sub:"Nur Sieger", rules:"Kein Punktesystem hinterlegt, es wird nur festgehalten, wer gewonnen hat."
+    name:"Exploding Kittens", accent:"#FF5FA2", pip:"EK", mode:"winner", min:2, max:5, bestOf:true,
+    sub:"Nur Sieger", rules:"Kein Punktesystem hinterlegt, es wird nur festgehalten, wer gewonnen hat. Auf Wunsch als Best of 3 oder Best of 5: die Partie zählt dann als ein Sieg für die Person, die zuerst die Mehrheit der Einzelspiele holt."
   }
 };
-const GAMEKEYS = ["skyjo","flip7","wizard","qwirkle","duel","patchwork","monopolydeal","kittens"];
+const GAMEKEYS = ["skyjo","flip7","wizard","qwirkle","duel","targi","patchwork","monopolydeal","kittens"];
 const CUSTOM_ACCENTS = ["#5AA9E6","#E8A93A","#4FD1A1","#FF7A9C","#A97BFF","#FF9F45"];
 function customDef(t){
   return {name:t.name, accent:t.accent||"#8A93A0", pip:"★", mode:"rounds", min:2, max:10,
@@ -404,7 +484,11 @@ function totalsFor(m){
     const t={};
     m.playerIds.forEach(id=>{
       const c=m.cats[id]||{}; let s=0;
-      GAMES.duel.cats.forEach(cat=>{ const v=toInt(c[cat.k]||0); s += cat.div3?Math.floor(v/3):v; });
+      (def(m.game).cats||[]).forEach(cat=>{
+        const v=toInt(c[cat.k]||0);
+        if(cat.noscore) return;
+        s += cat.div3 ? Math.floor(v/3) : v*(cat.mult||1);
+      });
       t[id]=s;
     });
     return t;
@@ -422,10 +506,13 @@ function leadersOf(m){
   if(!vals.length) return [];
   const best = g.dir==="low" ? Math.min(...vals) : Math.max(...vals);
   let win = m.playerIds.filter(id=>t[id]===best);
-  if(m.game==="duel" && win.length>1){
-    const blue = id => toInt((m.cats[id]||{}).blau||0);
-    const mb = Math.max(...win.map(blue));
-    win = win.filter(id=>blue(id)===mb);
+  if(win.length>1 && g.tiebreak){
+    g.tiebreak.forEach(k=>{
+      if(win.length<2) return;
+      const val = id => toInt((m.cats[id]||{})[k]||0);
+      const mx = Math.max(...win.map(val));
+      win = win.filter(id=>val(id)===mx);
+    });
   }
   return win;
 }
@@ -686,7 +773,7 @@ const Pad = {
 /* ============ Zustand und Router ============ */
 let view="home", viewArg=null, statTab="all";
 let setup={game:null, sel:[]};
-function go(v,a){ view=v; viewArg=a||null; window.scrollTo(0,0); render(); }
+function go(v,a){ if(v!=="play") tableOpen=false; view=v; viewArg=a||null; window.scrollTo(0,0); render(); }
 
 function render(){
   const app=document.getElementById("app"), bar=document.getElementById("bar");
@@ -709,6 +796,10 @@ function render(){
   if(view==="setup"){ const i=document.getElementById("newname"); if(i) i.addEventListener("keydown",e=>{ if(e.key==="Enter") addPlayer(i); }); }
   if(view==="players"){ const i=document.getElementById("newname2"); if(i) i.addEventListener("keydown",e=>{ if(e.key==="Enter") addPlayer(i); }); }
   if(view==="data"){ const f=document.getElementById("importfile"); if(f) f.addEventListener("change",doImport); }
+  if(tableOpen){
+    const tw=app.querySelector(".tablewrap");
+    if(tw) tw.scrollLeft = tw.scrollWidth;
+  }
   keepAwake(view==="play");
 }
 
@@ -758,14 +849,20 @@ function viewSetup(){
     [100,150,200,250,300].forEach(n=> h+='<button class="chip'+(cur===n?" on":"")+'" data-act="settarget" data-n="'+n+'">'+n+'</button>');
     h += '<button class="chip'+([100,150,200,250,300].includes(cur)?"":" on")+'" data-act="settarget" data-n="custom">'+([100,150,200,250,300].includes(cur)?"anderer Wert":cur||"ohne Ziel")+'</button></div>';
   }
+  if(g.bestOf){
+    const n=setup.bestOf||1;
+    h += '<h2>Modus</h2><div class="chips">';
+    [1,3,5].forEach(k=> h+='<button class="chip'+(n===k?" on":"")+'" data-act="setbestof" data-n="'+k+'">'+(k===1?"Einzelspiel":"Best of "+k)+'</button>');
+    h += '</div><div class="tiny">Bei Best of zählt die ganze Serie als eine Partie, der Sieg geht an die Person mit der Mehrheit der Einzelspiele.</div>';
+  }
   if(g.bidRules){
     const r = setup.bidRule||"nomatch";
     h += '<h2>Ansageregel</h2><div class="chips">'+
-      '<button class="chip'+(r==="nomatch"?" on":"")+'" data-act="setbidrule" data-r="nomatch">Geber darf nicht glattmachen</button>'+
+      '<button class="chip'+(r==="nomatch"?" on":"")+'" data-act="setbidrule" data-r="nomatch">Ansagen dürfen nicht aufgehen</button>'+
       '<button class="chip'+(r==="free"?" on":"")+'" data-act="setbidrule" data-r="free">ohne Sperre</button></div>'+
-      '<div class="tiny">Originalregel: die Ansagen dürfen zusammen nicht genau die Stichzahl ergeben. Der Geber sagt zuletzt an, bei ihm ist die Zahl gesperrt, die es glatt aufgehen ließe.</div>';
+      '<div class="tiny">Originalregel: die Ansagen dürfen zusammen nie genau die Stichzahl der Runde ergeben. Sobald alle anderen stehen, ist die Zahl gesperrt, die es aufgehen ließe.</div>';
   }
-  h += '<div class="info"><b>Regelannahme:</b> '+esc(g.rules)+'</div>';
+  h += ruleBox(g);
   return h;
 }
 function barSetup(){
@@ -783,8 +880,9 @@ function startMatch(){
   const g=def(setup.game), names={};
   setup.sel.forEach(id=>names[id]=playerName(id));
   const m={id:uid(),game:setup.game,mode:g.mode,date:new Date().toISOString(),
-    playerIds:setup.sel.slice(),names,rounds:[],tally:{},cats:{},formula:{},pending:null,
-    opts:{doubling:true, target:(setup.target===undefined?g.target:setup.target), bidRule:setup.bidRule||"nomatch"}};
+    playerIds:setup.sel.slice(),names,rounds:[],tally:{},cats:{},formula:{},pending:null,games:[],
+    opts:{doubling:true, target:(setup.target===undefined?g.target:setup.target),
+          bidRule:setup.bidRule||"nomatch", bestOf:setup.bestOf||1, dealerOffset:0}};
   setup.sel.forEach(id=>{ m.tally[id]=[]; m.cats[id]={}; m.formula[id]={buttons:0,empty:0,bonus:false}; });
   if(g.mode==="wizard") m.maxRounds = wizardRounds(setup.sel.length);
   DB.current=m; save(); go("play");
@@ -839,54 +937,64 @@ function barPlay(m){
   if(m.mode==="categories"||m.mode==="formula") return '<button class="btn accent" data-act="finish">Wertung abschließen</button>';
   return "";
 }
+let tableOpen=false;
+function shortName(n){ return n.length>11 ? n.slice(0,10)+"\u2026" : n; }
+function roundCols(m){
+  const n=m.rounds.length;
+  if(n<=2 || tableOpen) return m.rounds.map((r,i)=>i);
+  return [n-2,n-1];
+}
 function scoreTable(m,g,cellFn){
-  const t=totalsFor(m), lead=leadersOf(m);
-  let h='<div class="tablewrap"><table class="score"><thead><tr><th>Rd</th>';
-  m.playerIds.forEach(id=>h+='<th>'+esc(playerName(id))+'</th>');
-  h+='</tr></thead><tbody>';
-  if(!m.rounds.length) h+='<tr><td colspan="'+(m.playerIds.length+1)+'" style="text-align:center;font-family:var(--sans);color:var(--muted)">Noch keine Runde</td></tr>';
-  m.rounds.forEach((r,i)=>{
-    h+='<tr class="editable" data-act="editround" data-i="'+i+'"><td>'+(i+1)+'</td>';
-    m.playerIds.forEach(id=>h+=cellFn(r,id));
-    h+='</tr>';
+  const t=totalsFor(m), lead=leadersOf(m), cols=roundCols(m);
+  let h='<div class="tablewrap"><table class="score pt"><thead><tr><th>Spieler</th>';
+  cols.forEach(i=> h+='<th class="rcol" data-act="editround" data-i="'+i+'">R'+(i+1)+'</th>');
+  if(!cols.length) h+='<th>&nbsp;</th>';
+  h+='<th class="sumcol">Ges.</th></tr></thead><tbody>';
+  m.playerIds.forEach(id=>{
+    h+='<tr><td>'+esc(shortName(playerName(id)))+'</td>';
+    if(!cols.length) h+='<td style="color:var(--muted)">\u2013</td>';
+    cols.forEach(i=> h+=cellFn(m.rounds[i],id));
+    h+='<td class="sumcol'+(lead.includes(id)?" lead":"")+'">'+t[id]+'</td></tr>';
   });
-  h+='</tbody><tfoot><tr><td>Summe</td>';
-  m.playerIds.forEach(id=>h+='<td class="'+(lead.includes(id)?"lead":"")+'">'+t[id]+'</td>');
-  h+='</tr></tfoot></table></div>';
+  h+='</tbody></table></div>';
+  if(m.rounds.length>2)
+    h+='<div class="btnrow"><button class="btn outline small" data-act="toggletable">'+(tableOpen?"Nur die letzten Runden":"Alle "+m.rounds.length+" Runden zeigen")+'</button></div>';
   return h;
+}
+function ruleBox(g){
+  return '<details class="rules"><summary>Regelannahme</summary><div class="body">'+esc(g.rules)+'</div></details>';
+}
+function playFoot(m,g,extra){
+  return ruleBox(g)+'<div class="footlinks"><button data-act="order">Reihenfolge ändern</button>'+(extra||'')+'<button class="quit" data-act="cancel">Partie verwerfen</button></div>';
 }
 function roundsView(m,g){
   let h = scoreTable(m,g,(r,id)=>{
-    const v=r.final[id];
-    return '<td class="'+(v<0?"neg":"")+'">'+(v===undefined?"–":v)+(r.doubled===id?'<sup class="mark">×2</sup>':'')+'</td>';
+    const v=r&&r.final?r.final[id]:undefined;
+    return '<td class="'+(v<0?"neg":"")+'">'+(v===undefined?"–":v)+(r&&r.doubled===id?'<sup class="mark">×2</sup>':'')+'</td>';
   });
   const t=totalsFor(m), vals=m.playerIds.map(id=>t[id]);
   const tgt=targetOf(m);
   if(tgt){
     const far=Math.max(...vals,0), pct=Math.min(100,Math.round(far/tgt*100));
-    h+='<div class="progress"><div class="lbl"><span>'+(g.dir==="low"?"Höchster Stand":"Bester Stand")+'</span><span>'+far+' / '+tgt+'</span></div><div class="barbg"><div class="barfill" style="width:'+pct+'%"></div></div></div>';
-    const rest=m.playerIds.map(id=>esc(playerName(id))+" noch "+Math.max(0,tgt-t[id])).join(" · ");
-    h+='<div class="tiny" style="margin-top:8px">Bis '+tgt+': '+rest+'</div>';
+    const front=m.playerIds.filter(id=>t[id]===far).map(playerName).join(" und ");
+    h+='<div class="progress"><div class="lbl"><span>'+esc(front)+' noch '+Math.max(0,tgt-far)+' bis zum Ende</span><span>'+far+' / '+tgt+'</span></div><div class="barbg"><div class="barfill" style="width:'+pct+'%"></div></div></div>';
   }
-  if(m.rounds.length) h+='<div class="btnrow"><button class="btn outline small" data-act="undoround">Letzte Runde löschen</button></div>';
-  if(m.game==="skyjo") h+='<div class="btnrow"><button class="btn outline small" data-act="toggledbl">Verdopplungsregel: '+(m.opts.doubling?"an":"aus")+'</button></div>';
-  h+='<div class="tiny" style="margin-top:10px">Tipp auf eine Zeile korrigiert die Runde.</div>';
-  h+='<div class="info"><b>Regelannahme:</b> '+esc(g.rules)+'</div>';
-  h+='<div class="btnrow"><button class="btn danger" data-act="cancel">Partie verwerfen</button></div>';
+  if(m.rounds.length) h+='<div class="tiny" style="margin-top:10px">Tipp auf R'+m.rounds.length+' korrigiert diese Runde.</div>';
+  h+=playFoot(m,g,
+    (m.rounds.length?'<button data-act="undoround">Letzte Runde löschen</button>':'')+
+    (m.game==="skyjo"?'<button data-act="toggledbl">Verdopplung: '+(m.opts.doubling?"an":"aus")+'</button>':''));
   return h;
 }
 function wizardView(m,g){
   const nr=Math.min(m.rounds.length+1,m.maxRounds);
-  const ruleTxt={nomatch:"Geber darf nicht glattmachen",free:"ohne Sperre"}[bidRuleOf(m)];
+  const ruleTxt={nomatch:"Ansagen dürfen nicht aufgehen",free:"ohne Sperre"}[bidRuleOf(m)];
   let h='<div class="tiny" style="margin-bottom:9px">Runde '+nr+' von '+m.maxRounds+' · Geber: '+esc(playerName(dealerOf(m,nr)))+' · '+esc(ruleTxt)+(m.pending&&m.pending.nr===nr?' · Ansagen stehen schon':'')+'</div>';
   h += scoreTable(m,g,(r,id)=>{
-    const v=r.final[id], b=(r.bids||{})[id], s=(r.tricks||{})[id];
-    return '<td class="'+(v<0?"neg":"")+'">'+(v===undefined?"–":v)+'<sup class="mark" style="color:var(--muted)">'+(b===undefined?"":b+"/"+s)+'</sup></td>';
+    const v=r&&r.final?r.final[id]:undefined, b=r&&r.bids?r.bids[id]:undefined, st=r&&r.tricks?r.tricks[id]:undefined;
+    return '<td class="'+(v<0?"neg":"")+'">'+(v===undefined?"–":v)+'<sup class="mark" style="color:var(--muted)">'+(b===undefined?"":b+"/"+st)+'</sup></td>';
   });
-  h+='<div class="tiny" style="margin-top:9px">Kleine Zahl = Ansage durch Stiche. Tipp auf eine Zeile korrigiert sie.</div>';
-  if(m.rounds.length) h+='<div class="btnrow"><button class="btn outline small" data-act="undoround">Letzte Runde löschen</button></div>';
-  h+='<div class="info"><b>Regelannahme:</b> '+esc(g.rules)+'</div>';
-  h+='<div class="btnrow"><button class="btn danger" data-act="cancel">Partie verwerfen</button></div>';
+  h+='<div class="tiny" style="margin-top:9px">Kleine Zahl ist Ansage durch Stiche. Tipp auf den Rundenkopf korrigiert die Runde.</div>';
+  h+=playFoot(m,g,(m.rounds.length?'<button data-act="undoround">Letzte Runde löschen</button>':''));
   return h;
 }
 function tallyView(m,g){
@@ -899,8 +1007,7 @@ function tallyView(m,g){
       '<button class="btn small outline" data-act="tallyundo" data-id="'+id+'"'+(l.length?"":" disabled")+'>↶</button></div>';
   });
   h+='<div class="btnrow"><button class="btn outline small" data-act="tallyall">Reihum ab '+esc(playerName(m.playerIds[0]))+'</button></div>';
-  h+='<div class="info"><b>Regelannahme:</b> '+esc(g.rules)+'</div>';
-  h+='<div class="btnrow"><button class="btn danger" data-act="cancel">Partie verwerfen</button></div>';
+  h+=playFoot(m,g);
   return h;
 }
 function catsView(m,g){
@@ -908,19 +1015,22 @@ function catsView(m,g){
   const [a,b]=m.playerIds;
   let h='<div class="tablewrap"><table class="score"><thead><tr><th>Kategorie</th><th>'+esc(playerName(a))+'</th><th>'+esc(playerName(b))+'</th></tr></thead><tbody>';
   g.cats.forEach((cat,i)=>{
-    h+='<tr class="editable" data-act="editcat" data-i="'+i+'"><td>'+esc(cat.label)+(cat.div3?" ÷3":"")+'</td>';
-    [a,b].forEach(id=>{ const v=(m.cats[id]||{})[cat.k]; h+='<td>'+(v===undefined||v===""?"–":v)+'</td>'; });
+    const tagTxt = cat.div3 ? " ÷3" : (cat.mult ? " ×"+cat.mult : "");
+    h+='<tr class="editable'+(cat.noscore?" noscore":"")+'" data-act="editcat" data-i="'+i+'"><td>'+esc(cat.label)+tagTxt+'</td>';
+    [a,b].forEach(id=>{ const v=(m.cats[id]||{})[cat.k]; h+='<td'+(cat.noscore?' style="color:var(--muted)"':'')+'>'+(v===undefined||v===""?"–":v)+'</td>'; });
     h+='</tr>';
   });
   h+='</tbody><tfoot><tr><td>Summe</td><td>'+t[a]+'</td><td>'+t[b]+'</td></tr></tfoot></table></div>';
   h+='<div class="tiny" style="margin-top:9px">Tipp auf eine Zeile öffnet das Zahlenfeld, Weiter springt zur nächsten Kategorie.</div>';
-  h+='<h2>Sofortsieg</h2><div class="chips">';
-  m.playerIds.forEach(id=>{
-    h+='<button class="chip" data-act="instant" data-id="'+id+'" data-kind="Militärischer Sieg">'+esc(playerName(id))+' militärisch</button>';
-    h+='<button class="chip" data-act="instant" data-id="'+id+'" data-kind="Wissenschaftlicher Sieg">'+esc(playerName(id))+' wissenschaftlich</button>';
-  });
-  h+='</div><div class="info"><b>Regelannahme:</b> '+esc(g.rules)+'</div>';
-  h+='<div class="btnrow"><button class="btn danger" data-act="cancel">Partie verwerfen</button></div>';
+  if(g.instant){
+    h+='<h2>Sofortsieg</h2><div class="chips">';
+    m.playerIds.forEach(id=>{
+      h+='<button class="chip" data-act="instant" data-id="'+id+'" data-kind="Militärischer Sieg">'+esc(playerName(id))+' militärisch</button>';
+      h+='<button class="chip" data-act="instant" data-id="'+id+'" data-kind="Wissenschaftlicher Sieg">'+esc(playerName(id))+' wissenschaftlich</button>';
+    });
+    h+='</div>';
+  }
+  h+=playFoot(m,g);
   return h;
 }
 function formulaView(m,g){
@@ -933,17 +1043,44 @@ function formulaView(m,g){
       '<button class="btn small outline" style="flex:1" data-act="editformula" data-i="'+(m.playerIds.indexOf(id)*2+1)+'">Lücken '+(f.empty||0)+'</button></div>'+
       '<div class="chips" style="margin-top:8px"><button class="chip'+(f.bonus?" on":"")+'" data-act="togglebonus" data-id="'+id+'">Bonusplättchen +7</button></div></div>';
   });
-  h+='<div class="info"><b>Regelannahme:</b> '+esc(g.rules)+'</div>';
-  h+='<div class="btnrow"><button class="btn danger" data-act="cancel">Partie verwerfen</button></div>';
+  h+=playFoot(m,g);
   return h;
 }
+function bestOfN(m){ return (m.opts && m.opts.bestOf) || 1; }
+function needWins(m){ return Math.floor(bestOfN(m)/2)+1; }
+function winCount(m,id){ return (m.games||[]).filter(w=>w===id).length; }
+function seriesLeader(m){
+  const need=needWins(m);
+  return m.playerIds.find(id=>winCount(m,id)>=need) || null;
+}
 function winnerView(m,g){
-  let h='<h2>Wer hat gewonnen</h2><div class="chips">';
+  const n=bestOfN(m), games=m.games||[];
+  let h='';
+  if(n>1){
+    h+='<div class="tiny" style="margin-bottom:9px">Best of '+n+' · '+needWins(m)+' Siege nötig · Spiel '+Math.min(games.length+1,n)+'</div>';
+    m.playerIds.forEach(id=>{
+      const w=winCount(m,id);
+      h+='<div class="pcard'+(w>=needWins(m)?" leader":"")+'"><div class="who">'+esc(playerName(id))+'</div><div class="serie" style="margin:0">';
+      for(let i=0;i<needWins(m);i++) h+='<span class="pip-dot'+(i<w?" on":"")+'">'+(i<w?"✓":"")+'</span>';
+      h+='</div></div>';
+    });
+  }
+  h+='<h2>'+(n>1?"Wer hat dieses Spiel gewonnen":"Wer hat gewonnen")+'</h2><div class="chips">';
   m.playerIds.forEach(id=>h+='<button class="chip" data-act="setwinner" data-id="'+id+'">'+esc(playerName(id))+'</button>');
-  h+='</div><div class="tiny" style="margin-top:9px">Ein Tipp speichert die Partie.</div>';
-  h+='<div class="info"><b>Regelannahme:</b> '+esc(g.rules)+'</div>';
-  h+='<div class="btnrow"><button class="btn danger" data-act="cancel">Partie verwerfen</button></div>';
+  h+='</div><div class="tiny" style="margin-top:9px">'+(n>1?"Ein Tipp zählt das Spiel, die Partie endet bei "+needWins(m)+" Siegen.":"Ein Tipp speichert die Partie.")+'</div>';
+  h+=playFoot(m,g,(n>1&&games.length?'<button data-act="undogame">Letztes Spiel zurück</button>':''));
   return h;
+}
+function recordGame(m,id){
+  if(bestOfN(m)<2) return finishMatch(m,{winnerIds:[id]});
+  m.games=(m.games||[]).concat([id]);
+  const lead=seriesLeader(m);
+  if(lead){
+    const a=winCount(m,lead), b=Math.max(0,...m.playerIds.filter(x=>x!==lead).map(x=>winCount(m,x)));
+    save();
+    return finishMatch(m,{winnerIds:[lead], special:"Best of "+bestOfN(m)+", "+a+":"+b});
+  }
+  save(); render();
 }
 
 /* ============ Eingaben über das Tastenfeld ============ */
@@ -993,7 +1130,7 @@ function openRound(m, editIdx){
 }
 
 /* ---- Wizard ---- */
-function dealerIdx(m, nr){ return (nr-1) % m.playerIds.length; }
+function dealerIdx(m, nr){ const n=m.playerIds.length; return ((nr-1+((m.opts&&m.opts.dealerOffset)||0))%n+n)%n; }
 function dealerOf(m, nr){ return m.playerIds[dealerIdx(m,nr)]; }
 function bidOrder(m, nr){
   const n=m.playerIds.length, start=(dealerIdx(m,nr)+1)%n, out=[];
@@ -1006,10 +1143,10 @@ function wizardLimit(m, nr, order, idx, vals){
   if(rule==="free") return {max:nr};
   let others=0;
   order.forEach((id,i)=>{ if(i!==idx && vals[id]!==null && vals[id]!==undefined) others+=vals[id]; });
-  const isLast = idx===order.length-1;
   const restSet = order.every((id,i)=> i===idx || (vals[id]!==null && vals[id]!==undefined));
-  if(isLast && restSet && nr-others>=0 && nr-others<=nr)
-    return {forbid:[nr-others], note:"Geber: "+(nr-others)+" ist gesperrt, sonst ginge die Summe glatt auf "+nr+"."};
+  const isLast = idx===order.length-1;
+  if(restSet && nr-others>=0 && nr-others<=nr)
+    return {forbid:[nr-others], note:(nr-others)+" ist gesperrt, sonst ergeben die Ansagen glatt "+nr+"."};
   if(isLast) return {max:nr, note:"Geber, sagt zuletzt an."};
   return {max:nr};
 }
@@ -1117,9 +1254,9 @@ function openTally(m, startId){
   });
 }
 function openCats(m, catIdx){
-  const g=GAMES.duel, fields=[];
+  const g=def(m.game), fields=[];
   g.cats.forEach(cat=> m.playerIds.forEach(id=>{
-    fields.push({key:id+":"+cat.k, label:playerName(id), sub:cat.label, layout:"digits", value:(m.cats[id]||{})[cat.k]});
+    fields.push({key:id+":"+cat.k, label:playerName(id), sub:cat.label+(cat.mult?" ×"+cat.mult:"")+(cat.div3?" ÷3":""), layout:"digits", value:(m.cats[id]||{})[cat.k]});
   }));
   Pad.open({title:"Endwertung", sub:"Kategorie für Kategorie, beide Spieler nacheinander",
     layout:"digits", finishAnytime:true, startIdx:(catIdx||0)*m.playerIds.length, fields,
@@ -1238,7 +1375,18 @@ function viewPlayers(){
   return h+'<div class="tiny">Gelöschte Spieler bleiben in alten Partien sichtbar.</div>';
 }
 function viewData(){
-  let h='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">App</div><div class="tiny">Version '+APP_VERSION+'. Beim Start prüft die App, ob auf dem Server eine neuere Datei liegt.</div><div class="btnrow"><button class="btn outline" data-act="checkupdate">Jetzt prüfen</button>'+(updateReady?'<button class="btn accent" data-act="applyupdate">Version '+esc(updateReady)+' laden</button>':'')+'</div></div>';
+  let d='';
+  if(diag){
+    if(diag.local) d='<div class="tiny" style="margin-top:7px">Läuft als lokale Datei, keine Prüfung möglich.</div>';
+    else if(diag.error) d='<div class="warn" style="margin-top:8px">Prüfung fehlgeschlagen: '+esc(diag.error)+'</div>';
+    else {
+      const mismatch = diag.worker && diag.worker!==diag.page;
+      d='<div class="'+(mismatch?"warn":"tiny")+'" style="margin-top:8px">'+
+        'Hier läuft '+esc(diag.running)+' · auf dem Server: index.html '+esc(diag.page)+', sw.js '+esc(diag.worker||"nicht lesbar")+
+        (mismatch?'<br>Die beiden Dateien gehören nicht zusammen. Lade beide noch einmal hoch.':'')+'</div>';
+    }
+  }
+  let h='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">App</div><div class="tiny">Version '+APP_VERSION+'. Beim Start prüft die App, ob auf dem Server eine neuere Datei liegt.</div>'+d+'<div class="btnrow"><button class="btn outline" data-act="checkupdate">Jetzt prüfen</button>'+(updateReady?'<button class="btn accent" data-act="applyupdate">Version '+esc(updateReady)+' laden</button>':'')+'</div></div>';
   h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">Sicherung</div><div class="tiny">'+DB.matches.length+' Partien, '+DB.players.length+' Spieler, gespeichert nur in diesem Browser.</div><div class="btnrow"><button class="btn outline" data-act="export">Exportieren</button><button class="btn outline" data-act="importclick">Importieren</button></div><input type="file" id="importfile" accept="application/json" hidden></div>';
   if((DB.templates||[]).length){
     h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:7px">Eigene Spiele</div>';
@@ -1266,6 +1414,38 @@ function exportData(){
   a.href=URL.createObjectURL(blob);
   a.download="punkteblock-"+new Date().toISOString().slice(0,10)+".json";
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* ============ Reihenfolge ============ */
+function openOrder(m){
+  const isW = m.mode==="wizard";
+  const nr = isW ? Math.min(m.rounds.length+1, m.maxRounds) : 0;
+  let h='<h3>Reihenfolge</h3><div class="sub">'+(isW
+    ? "Die Sitzordnung bestimmt, wer wann gibt. Mit Geber legst du fest, wer in Runde "+nr+" gibt."
+    : "Die Reihenfolge gilt für Tabelle und Eingabe.")+'</div>';
+  m.playerIds.forEach((id,i)=>{
+    const dealer = isW && dealerOf(m,nr)===id;
+    h+='<div class="ordrow'+(dealer?" dealer":"")+'"><span class="n">'+(i+1)+'</span><span class="nm">'+esc(playerName(id))+'</span>'+
+      '<button class="mv" data-act="ordmove" data-i="'+i+'" data-d="-1"'+(i===0?" disabled":"")+'>\u2191</button>'+
+      '<button class="mv" data-act="ordmove" data-i="'+i+'" data-d="1"'+(i===m.playerIds.length-1?" disabled":"")+'>\u2193</button>'+
+      (isW?'<button class="btn small '+(dealer?"accent":"outline")+'" data-act="orddealer" data-id="'+id+'">Geber</button>':'')+
+      '</div>';
+  });
+  h+='<div class="btnrow"><button class="btn accent wide" data-act="closeorder">Fertig</button></div>';
+  const root=document.getElementById("sheetroot");
+  root.innerHTML='<div class="sheetbg" id="sheetbg"><div class="sheet">'+h+'</div></div>';
+  const bg=root.querySelector("#sheetbg");
+  if(bg) bg.addEventListener("click", e=>{ if(e.target.id==="sheetbg"){ root.innerHTML=""; render(); } });
+}
+function keepDealer(m, fn){
+  const isW = m.mode==="wizard";
+  const nr = isW ? Math.min(m.rounds.length+1, m.maxRounds) : 0;
+  const keep = isW ? dealerOf(m,nr) : null;
+  fn();
+  if(isW && keep){
+    const n=m.playerIds.length, idx=m.playerIds.indexOf(keep);
+    if(idx>=0) m.opts.dealerOffset = ((idx-(nr-1))%n+n)%n;
+  }
 }
 
 /* ============ Bildschirm anlassen ============ */
@@ -1324,7 +1504,8 @@ document.addEventListener("click", e=>{
   else if(act==="openmatch") go("result",id);
   else if(act==="rematch"){
     const r=DB.matches.find(x=>x.id===id); if(!r) return;
-    setup={game:r.game, sel:r.playerIds.filter(pid=>DB.players.some(p=>p.id===pid))};
+    setup={game:r.game, sel:r.playerIds.filter(pid=>DB.players.some(p=>p.id===pid)),
+           target:def(r.game).target, bidRule:"nomatch", bestOf:1};
     if(setup.sel.length>=def(r.game).min) startMatch(); else go("setup");
   }
   else if(act==="togglep"){
@@ -1348,7 +1529,23 @@ document.addEventListener("click", e=>{
   else if(act==="editformula") openFormula(m, toInt(b.getAttribute("data-i")));
   else if(act==="togglebonus"){ m.formula[id].bonus=!m.formula[id].bonus; save(); render(); }
   else if(act==="instant") finishMatch(m,{winnerIds:[id],special:b.getAttribute("data-kind")});
-  else if(act==="setwinner") finishMatch(m,{winnerIds:[id]});
+  else if(act==="setwinner") recordGame(m,id);
+  else if(act==="undogame"){ if(m.games&&m.games.length){ m.games.pop(); save(); render(); } }
+  else if(act==="setbestof"){ setup.bestOf=toInt(b.getAttribute("data-n")); render(); }
+  else if(act==="toggletable"){ tableOpen=!tableOpen; render(); }
+  else if(act==="order"){ openOrder(m); }
+  else if(act==="closeorder"){ document.getElementById("sheetroot").innerHTML=""; render(); }
+  else if(act==="ordmove"){
+    const i=toInt(b.getAttribute("data-i")), d=toInt(b.getAttribute("data-d")), j=i+d;
+    if(j>=0 && j<m.playerIds.length){
+      keepDealer(m, ()=>{ const a2=m.playerIds; const tmp=a2[i]; a2[i]=a2[j]; a2[j]=tmp; });
+      save(); openOrder(m);
+    }
+  }
+  else if(act==="orddealer"){
+    const n=m.playerIds.length, nr=Math.min(m.rounds.length+1,m.maxRounds), idx=m.playerIds.indexOf(id);
+    if(idx>=0){ m.opts.dealerOffset=((idx-(nr-1))%n+n)%n; save(); openOrder(m); }
+  }
   else if(act==="finish"){ if(confirm("Partie auswerten und speichern?")) finishMatch(m); }
   else if(act==="cancel"){ if(confirm("Partie verwerfen? Die Eingaben sind dann weg.")){ DB.current=null; save(); go("home"); } }
   else if(act==="stattab"){ statTab=b.getAttribute("data-tab"); render(); }

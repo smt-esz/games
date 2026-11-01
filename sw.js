@@ -1,6 +1,6 @@
 /* Punkteblock Service Worker
    Beim Ausliefern einer neuen Version: VERSION hier und APP_VERSION in index.html gleich hochzählen. */
-const VERSION = "2.5.0";
+const VERSION = "2.5.1";
 const CACHE = "punkteblock-" + VERSION;
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
