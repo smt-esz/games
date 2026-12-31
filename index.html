@@ -138,6 +138,11 @@ details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:
 .footlinks button.quit{color:var(--danger);opacity:.75}
 
 /* Kurzregeln */
+.briefhead{position:sticky;top:-16px;z-index:2;background:var(--surface);display:flex;align-items:flex-start;gap:10px;margin:-16px 0 0;padding:16px 0 4px}
+.briefhead>div{flex:1}
+.briefhead .sub{margin-bottom:4px}
+.closex{flex:0 0 auto;width:44px;height:44px;margin:-6px -4px 0 0;border-radius:12px;background:var(--surface2);display:flex;align-items:center;justify-content:center}
+.closex svg{width:18px;height:18px;stroke:var(--text);stroke-width:2.4;stroke-linecap:round}
 .brief h4{font-size:11.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);margin:16px 0 7px;font-weight:700}
 .brief h4:first-child{margin-top:4px}
 .brief ul{list-style:none;margin:0;padding:0}
@@ -183,7 +188,7 @@ details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:
   padding:16px calc(var(--pad) + env(safe-area-inset-right)) 16px calc(var(--pad) + env(safe-area-inset-left));
   padding-bottom:calc(14px + env(safe-area-inset-bottom));
   max-height:88vh; max-height:92dvh;
-  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
 }
 .sheet h3{margin:0 0 4px;font-size:18px;font-weight:700}
 .sheet .sub{font-size:12.5px;color:var(--muted);margin-bottom:12px}
@@ -265,7 +270,7 @@ input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.7.0";
+const APP_VERSION = "2.7.1";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -328,6 +333,8 @@ async function grab(file, re){
   return m[1];
 }
 async function checkUpdate(loud){
+  // Die Antwort kann spät kommen: nur dort neu zeichnen, wo sie zu sehen ist, sonst gehen halbe Eingaben verloren
+  const show = ()=>{ if(view==="home" || view==="data") render(); };
   if(location.protocol==="file:"){
     diag = {local:true};
     if(loud){ alert("Die App läuft als lokale Datei. Die Prüfung braucht eine Adresse mit http oder https."); render(); }
@@ -338,8 +345,8 @@ async function checkUpdate(loud){
     let worker = null;
     try{ worker = await grab("sw.js", /VERSION\s*=\s*"([0-9.]+)"/); }catch(e){ worker = null; }
     diag = {page, worker, running:APP_VERSION, when:new Date()};
-    if(cmpVer(page, APP_VERSION) > 0){ updateReady = page; render(); return; }
-    render();
+    if(cmpVer(page, APP_VERSION) > 0){ updateReady = page; show(); return; }
+    show();
     if(loud){
       if(worker && worker!==page)
         alert("Achtung: Auf dem Server steht in der index.html die Version " + page +
@@ -348,12 +355,21 @@ async function checkUpdate(loud){
     }
   }catch(e){
     diag = {error:e.message};
-    render();
+    show();
     if(loud) alert("Prüfung fehlgeschlagen: " + e.message);
   }
 }
-function applyUpdate(){
-  if("caches" in window){ caches.keys().then(ks=>ks.filter(k=>k.startsWith("punkteblock-")).forEach(k=>caches.delete(k))).catch(()=>{}); }
+async function applyUpdate(){
+  // Neue Seite erst vollständig holen, dann den gespeicherten Stand ersetzen. Klappt das nicht, bleibt der alte liegen.
+  try{
+    const base = location.pathname.replace(/[^/]*$/, "");
+    const res = await fetch(base + "index.html?cachebust=" + Date.now(), {cache:"no-store"});
+    if(!res.ok) throw new Error("Server antwortet mit " + res.status);
+    if("caches" in window){
+      const ks = (await caches.keys()).filter(k=>k.startsWith("punkteblock-"));
+      await Promise.all(ks.map(async k=>(await caches.open(k)).put(base + "index.html", res.clone())));
+    }
+  }catch(e){ alert("Laden hat nicht geklappt, vermutlich fehlt das Netz. Die App läuft einfach mit dem alten Stand weiter."); return; }
   location.replace(location.pathname + "?v=" + Date.now());
 }
 
@@ -1834,7 +1850,7 @@ function briefList(items, numbered){
 function openBrief(key){
   const g=def(key), b=g.brief;
   if(!b) return;
-  let h='<h3>'+esc(g.name)+' in Kürze</h3><div class="sub">Gedächtnisstütze, kein vollständiges Regelwerk.</div><div class="brief">';
+  let h='<div class="briefhead"><div><h3>'+esc(g.name)+' in Kürze</h3><div class="sub">Gedächtnisstütze, kein vollständiges Regelwerk.</div></div><button class="closex" data-act="closebrief" aria-label="Schließen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3L15 15M15 3L3 15"/></svg></button></div><div class="brief">';
   h+='<h4>Aufbau</h4>'+briefList(b.setup, true);
   h+='<h4>Dein Zug</h4>';
   if(b.turn.length && b.turn[0].tag!==undefined)
@@ -1843,7 +1859,7 @@ function openBrief(key){
   h+=briefArt(b.art);
   (b.extra||[]).forEach(sec=>{ h+='<h4>'+esc(sec.h)+'</h4>'+briefList(sec.items, false); });
   if(b.note) h+='<div class="note">'+b.note+'</div>';
-  h+='</div><div class="btnrow"><button class="btn accent wide" data-act="closebrief">Schließen</button></div>';
+  h+='</div>';
   const root=document.getElementById("sheetroot");
   root.innerHTML='<div class="sheetbg" id="sheetbg"><div class="sheet">'+h+'</div></div>';
   const bg=root.querySelector("#sheetbg");
