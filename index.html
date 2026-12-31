@@ -352,7 +352,7 @@ async function checkUpdate(loud){
   }
 }
 function applyUpdate(){
-  if("caches" in window){ caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{}); }
+  if("caches" in window){ caches.keys().then(ks=>ks.filter(k=>k.startsWith("punkteblock-")).forEach(k=>caches.delete(k))).catch(()=>{}); }
   location.replace(location.pathname + "?v=" + Date.now());
 }
 
@@ -389,7 +389,7 @@ const GAMES = {
     rules:"Rundenpunkte werden addiert. Wer zuerst 100 oder mehr erreicht, beendet das Spiel, die niedrigste Summe gewinnt. Wer eine Runde durch Aufdecken beendet und dabei nicht allein die niedrigste Rundenpunktzahl hat, bekommt seine Rundenpunkte verdoppelt, sofern sie über 0 liegen."
   },
   flip7:{
-    name:"Flip 7", accent:"#FF5A4D", pip:"7", mode:"rounds", min:2, max:8,
+    name:"Flip 7", accent:"#FF5A4D", pip:"7", mode:"rounds", min:3, max:8,
     sub:"Runden bis 200", target:200, dir:"high",
     keypad:{layout:"flip7"},
     brief:{
