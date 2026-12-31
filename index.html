@@ -52,7 +52,6 @@ button{cursor:pointer;touch-action:manipulation}
 }
 .topinner{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto;width:100%}
 .topbar h1{font-size:16px;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
-.topbar .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:0 0 auto}
 .ghostbtn{font-size:14px;padding:7px 11px;border-radius:9px;background:var(--surface2);color:var(--muted)}
 .wrap{
   width:100%;max-width:640px;margin:0 auto;
@@ -67,15 +66,16 @@ h2:first-child{margin-top:2px}
 /* Spielkacheln */
 .gamegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .tile{
-  border-radius:16px;padding:14px 13px 13px;text-align:left;position:relative;
+  border-radius:16px;padding:12px;display:flex;align-items:center;gap:11px;min-height:70px;text-align:left;position:relative;
   border:1px solid var(--line);background:var(--surface);overflow:hidden;
   transition:transform .09s ease;
 }
 .tile:active{transform:scale(.975)}
 .tile .glow{position:absolute;inset:0;opacity:.14;pointer-events:none}
-.tile .pip{position:relative;width:26px;height:26px;border-radius:8px;margin-bottom:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#0C0E11}
-.tile .name{font-weight:650;font-size:15.5px;letter-spacing:-.01em;position:relative;overflow-wrap:anywhere}
-.tile .sub{font-size:12px;color:var(--muted);margin-top:2px;position:relative}
+.tile .pip{position:relative;flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#0C0E11}
+.tile .tx{min-width:0;position:relative}
+.tile .name{font-weight:650;font-size:15.5px;line-height:1.2;letter-spacing:-.01em;overflow-wrap:break-word;hyphens:auto}
+.tile .sub{font-size:12.5px;color:var(--muted);margin-top:3px}
 .tile.wide{grid-column:1 / -1}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:9px}
@@ -130,22 +130,58 @@ table.score.pt .sumcol{position:sticky;right:0;background:var(--surface);font-si
 table.score.pt th.sumcol{font-size:11.5px;font-weight:700;color:var(--muted)}
 table.score.pt tbody tr:last-child td{border-bottom:none}
 
-/* Regeln, eingeklappt */
-details.rules{margin-top:16px}
-details.rules>summary{list-style:none;cursor:pointer;font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;padding:4px 0}
-details.rules>summary::-webkit-details-marker{display:none}
-details.rules>summary::after{content:"▾";font-size:10px;opacity:.7}
-details.rules[open]>summary::after{content:"▴"}
-details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:4px 0 2px}
-.footlinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:2px}
-.footlinks button{font-size:12.5px;color:var(--muted);padding:7px 0;text-align:left}
-.footlinks button.quit{color:var(--danger);opacity:.75}
-
 .seg{display:flex;background:var(--surface2);border-radius:13px;padding:4px;margin-bottom:11px}
 .seg button{flex:1;padding:10px 8px;border-radius:10px;font-size:15px;font-weight:600;color:var(--muted)}
 .seg button.on{background:var(--bg);color:var(--text)}
 .deckf{margin-bottom:11px}
 .deckf .chip{padding:8px 12px;font-size:14px}
+/* Kopfleiste: Symbole */
+.iconbtn{flex:0 0 auto;width:40px;height:40px;border-radius:11px;background:var(--surface2);display:flex;align-items:center;justify-content:center}
+.iconbtn svg,.navbar svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn svg{width:20px;height:20px}
+.ghostbtn.rules{height:40px;color:var(--text);font-weight:600;padding:0 14px}
+[hidden]{display:none!important}
+
+/* Feste Leiste unten */
+.navbar{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom)}
+.navbar button{flex:1;max-width:160px;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
+.navbar button.on{color:var(--text)}
+.navbar button.on svg{stroke:#3FA9E0}
+.navbar svg{width:24px;height:24px}
+
+/* Schnellstart, Mitspieler, Einstellungen, Menü */
+.quick{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border-radius:18px;padding:16px;border:1px solid var(--accent-line);background:linear-gradient(100deg,var(--accent-dim),var(--surface) 75%);position:relative}
+.quick .pip{flex:0 0 auto;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#0C0E11}
+.quick .t{flex:1;min-width:0}
+.quick .t b{display:block;font-size:17px;font-weight:700}
+.quick .t span{display:block;font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick .go{flex:0 0 auto;font-size:14.5px;font-weight:700;padding:10px 14px;border-radius:11px;background:var(--accent);color:#0B0D10}
+.h2row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.h2row .tiny{font-size:13px}
+.team{display:flex;flex-wrap:wrap;gap:8px}
+.person{display:inline-flex;align-items:center;gap:9px;padding:0 6px 0 14px;height:48px;border-radius:14px;background:var(--accent-dim);border:1.5px solid var(--accent-line);font-size:16px;font-weight:600}
+.person .ord{font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:700}
+.person button{width:34px;height:40px;color:var(--muted);font-size:19px}
+.addperson{height:48px;padding:0 17px;border-radius:14px;border:1.5px dashed var(--line);font-weight:600;color:var(--text)}
+.opts{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.opt+.opt{border-top:1px solid var(--line)}
+.opt>button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:0 15px;text-align:left;font-size:15.5px}
+.opt>button .v{color:var(--accent);font-weight:650;text-align:right}
+.opt .chips{padding:0 13px 13px}
+.menurow{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;text-align:left;font-size:16.5px;font-weight:550;border-top:1px solid var(--line)}
+.menurow.first{border-top:none}
+.menurow .v{color:var(--muted);font-size:14.5px}
+.menurow.bad{color:var(--danger)}
+.pick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 13px}
+.pick button{min-height:50px;padding:0 13px;border-radius:13px;background:var(--surface2);border:1.5px solid transparent;text-align:left;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick button.on{background:var(--accent-dim);border-color:var(--accent-line)}
+.pick button.off{opacity:.35}
+.pick .ord{font-family:var(--mono);font-size:12px;color:var(--accent);margin-right:8px;font-weight:700}
+.winpick{display:grid;gap:8px}
+.winpick button{min-height:58px;border-radius:15px;background:var(--surface);border:1px solid var(--line);font-size:18px;font-weight:650}
+.winpick button:active{background:var(--accent-dim);border-color:var(--accent)}
+.facts{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+.facts span{padding:7px 11px;border-radius:10px;background:var(--surface2);font-size:13.5px}
 /* Kurzregeln */
 .briefhead{position:sticky;top:-16px;z-index:2;background:var(--surface);display:flex;align-items:flex-start;gap:10px;margin:-16px 0 0;padding:16px 0 4px}
 .briefhead>div{flex:1}
@@ -276,12 +312,12 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);
 </style>
 </head>
 <body>
-<div class="topbar"><div class="topinner"><span class="dot" id="tdot"></span><h1 id="ttitle">Punkteblock</h1><button class="ghostbtn" id="trules" data-act="brief" hidden>Regeln</button><button class="ghostbtn" id="tback" hidden>Zurück</button></div></div>
+<div class="topbar"><div class="topinner"><button class="iconbtn" id="tback" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ttitle">Punkteblock</h1><button class="ghostbtn rules" id="trules" data-act="brief" hidden>Regeln</button><button class="iconbtn" id="tmenu" data-act="menu" aria-label="Mehr" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></svg></button></div></div>
 <div class="wrap" id="app"></div>
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.10.0";
+const APP_VERSION = "3.0.0";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -1201,7 +1237,9 @@ function go(v,a){ if(v!=="play") tableOpen=false; view=v; viewArg=a||null; windo
 function render(){
   const app=document.getElementById("app"), bar=document.getElementById("bar");
   const back=document.getElementById("tback"), title=document.getElementById("ttitle");
-  back.hidden = (view==="home");
+  const isTab = ["home","stats","players","data"].includes(view);
+  back.hidden = isTab;
+  document.getElementById("tmenu").hidden = view!=="play";
   back.onclick = ()=>go(view==="result" ? resultFrom : "home");
   let html="", barhtml="";
   const m = DB.current;
@@ -1210,7 +1248,7 @@ function render(){
   else if(view==="play"){ if(!m) return go("home"); setAccent(def(m.game).accent); title.textContent=def(m.game).name; html=viewPlay(m); barhtml=barPlay(m); }
   else if(view==="result"){ const r=DB.matches.find(x=>x.id===viewArg); if(!r) return go("home"); setAccent(def(r.game).accent); title.textContent="Ergebnis"; html=viewResult(r); barhtml=barResult(r); }
   else if(view==="stats"){ setAccent("#8A93A0"); title.textContent="Statistik"; html=viewStats(); }
-  else if(view==="players"){ setAccent("#8A93A0"); title.textContent="Spieler"; html=viewPlayers(); }
+  else if(view==="players"){ setAccent("#8A93A0"); title.textContent="Leute"; html=viewPlayers(); }
   else if(view==="custom"){ setAccent(draftTpl.accent); title.textContent="Eigenes Spiel"; html=viewCustom(); }
   else if(view==="data"){ setAccent("#8A93A0"); title.textContent="Daten"; html=viewData(); }
   const rk = view==="setup" ? setup.game : (view==="play" ? m.game : null);
@@ -1218,9 +1256,7 @@ function render(){
   rb.hidden = !rk;
   rb.setAttribute("data-game", rk||"");
   app.innerHTML = html;
-  bar.innerHTML = barhtml ? '<div class="actionbar">'+barhtml+'</div>' : "";
-  document.getElementById("tdot").style.background = "var(--accent)";
-  if(view==="setup"){ const i=document.getElementById("newname"); if(i) i.addEventListener("keydown",e=>{ if(e.key==="Enter") addPlayer(i); }); }
+  bar.innerHTML = isTab ? navBar() : (barhtml ? '<div class="actionbar">'+barhtml+'</div>' : "");
   if(view==="players"){ const i=document.getElementById("newname2"); if(i) i.addEventListener("keydown",e=>{ if(e.key==="Enter") addPlayer(i); }); }
   if(view==="data"){ const f=document.getElementById("importfile"); if(f) f.addEventListener("change",doImport); }
   if(tableOpen){
@@ -1228,6 +1264,14 @@ function render(){
     if(tw) tw.scrollLeft = tw.scrollWidth;
   }
   keepAwake(view==="play");
+}
+
+function navBar(){
+  const it=[["home","Spielen",'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M12 12h.01" stroke-width="3"/>'],
+    ["stats","Statistik",'<path d="M5 20v-7M12 20V5M19 20v-10"/>'],
+    ["players","Leute",'<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5.500a3.500 3.500 0 010 6M18.500 14.500c1.800.8 2.800 2.600 3 5.500"/>'],
+    ["data","Daten",'<path d="M12 4v11M8 11l4 4 4-4M4 19h16"/>']];
+  return '<nav class="navbar" aria-label="Bereiche">'+it.map(o=>'<button class="'+(view===o[0]?"on":"")+'" data-act="nav" data-view="'+o[0]+'"'+(view===o[0]?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+o[2]+'</svg><span>'+o[1]+'</span></button>').join("")+'</nav>';
 }
 
 /* ============ Start ============ */
@@ -1238,12 +1282,14 @@ function viewHome(){
   const due=backupDue();
   if(due) h += '<div class="banner"><span style="flex:1">'+(due===1?"1 Partie ist":due+" Partien sind")+' nur auf diesem Gerät gespeichert.</span><button class="btn outline" data-act="snooze">Später</button><button class="btn accent" data-act="export">Sichern</button></div>';
   if(DB.current){
-    const m=DB.current, g=def(m.game);
-    h += '<h2>Läuft gerade</h2><button class="tile wide" data-act="resume"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="name">'+esc(g.name)+' fortsetzen</div><div class="sub">'+esc(m.playerIds.map(playerName).join(", "))+'</div></button>';
+    h += quickCard(def(DB.current.game), "resume", "", DB.current.playerIds, "Weiter");
+  } else {
+    const last=lastMatch(m=>GAMES[m.game]||CLASSIC[m.game]||(DB.templates||[]).some(t=>t.id===m.game));
+    if(last && last.playerIds.every(id=>DB.players.some(p=>p.id===id))) h += quickCard(def(last.game), "rematch", last.id, last.playerIds, "Nochmal");
   }
   const tile=(k,sub)=>{
     const g=def(k);
-    return '<button class="tile" data-act="newgame" data-game="'+k+'"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="name">'+esc(g.name)+'</div><div class="sub">'+esc(sub)+'</div></button>';
+    return '<button class="tile" data-act="newgame" data-game="'+k+'"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="tx"><div class="name">'+esc(g.name)+'</div><div class="sub">'+esc(sub)+'</div></div></button>';
   };
   h += '<h2>Neue Partie</h2><div class="seg"><button class="'+(DB.homeTab==="cards"?"":"on")+'" data-act="hometab" data-v="own">Spiele</button><button class="'+(DB.homeTab==="cards"?"on":"")+'" data-act="hometab" data-v="cards">Kartenspiele</button></div>';
   if(DB.homeTab==="cards"){
@@ -1252,70 +1298,102 @@ function viewHome(){
       '<button class="chip'+(f===o[0]?" on":"")+'" data-act="deck" data-v="'+o[0]+'">'+o[1]+'</button>').join("")+'</div><div class="gamegrid">';
     CLASSICKEYS.filter(k=>f==="all"||CLASSIC[k].decks.includes(f)).forEach(k=>{
       const g=CLASSIC[k];
-      h += tile(k, (g.min===g.max?"Zu "+["","","zweit","dritt","viert"][g.min]:g.min+" bis "+g.max+" Leute")+", "+(g.decks.length>1?"beide Blätter":g.decks[0]==="by"?"bayerisch":"normales Blatt"));
+      h += tile(k, people(g));
     });
     h += '</div>';
   } else {
-    h += '<div class="gamegrid">'+ownKeys().map(k=>tile(k,def(k).sub)).join("");
-    h += '<button class="tile" data-act="newcustom"><span class="pip" style="background:var(--surface2);color:var(--muted)">+</span><div class="name">Eigenes Spiel</div><div class="sub">Selbst anlegen</div></button></div>';
+    h += '<div class="gamegrid">'+ownKeys().map(k=>tile(k,people(def(k)))).join("");
+    h += '<button class="tile" data-act="newcustom"><span class="pip" style="background:var(--surface2);color:var(--muted)">+</span><div class="tx"><div class="name">Eigenes Spiel</div></div></button></div>';
   }
-  const recent = DB.matches.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
-  h += '<h2>Zuletzt gespielt</h2>';
-  if(!recent.length) h += '<div class="empty">Noch nichts gespielt.</div>';
+  const recent = DB.matches.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  if(recent.length) h += '<h2>Zuletzt gespielt</h2>';
   recent.forEach(r=>{
     const g=def(r.game)||{name:r.game,accent:"#888"};
     const sc = (r.totals && r.winnerIds[0]!==undefined && r.totals[r.winnerIds[0]]!==undefined) ? " · "+r.totals[r.winnerIds[0]] : "";
     h += '<div class="hist" data-act="openmatch" data-id="'+r.id+'"><span class="dot" style="background:'+g.accent+'"></span><div class="txt"><div class="g">'+esc(g.name)+'</div><div class="d">'+fmtDate(r.date)+' · '+esc(r.winnerIds.map(playerName).join(" und "))+esc(sc)+'</div></div><span class="x">›</span></div>';
   });
-  h += '<div class="btnrow"><button class="btn outline" data-act="nav" data-view="stats">Statistik</button><button class="btn outline" data-act="nav" data-view="players">Spieler</button><button class="btn outline" data-act="nav" data-view="data">Daten</button></div>';
-  h += '<div class="tiny" style="text-align:center;margin-top:16px">Version '+APP_VERSION+'</div>';
   return h;
 }
 
 /* ============ Setup ============ */
+function people(g){ return g.min===g.max ? "Zu "+["","","zweit","dritt","viert"][g.min] : g.min+" bis "+g.max+" Leute"; }
+function lastMatch(f){ return DB.matches.filter(f).sort((a,b)=>b.date.localeCompare(a.date))[0]; }
+function quickCard(g, act, id, ids, label){
+  return '<button class="quick" style="--accent:'+g.accent+';--accent-dim:'+g.accent+'2A;--accent-line:'+g.accent+'73" data-act="'+act+'" data-id="'+id+'"><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><span class="t"><b>'+esc(g.name)+'</b><span>'+esc(ids.map(playerName).join(", "))+'</span></span><span class="go">'+label+'</span></button>';
+}
+/* Vorauswahl: wer dieses Spiel zuletzt gespielt hat, sonst die letzte Runde überhaupt */
+function lastLineup(gk){
+  const g=def(gk), ok=m=>m.playerIds.length>=g.min && m.playerIds.length<=g.max && m.playerIds.every(id=>DB.players.some(p=>p.id===id));
+  const m=lastMatch(m=>m.game===gk && ok(m)) || lastMatch(ok);
+  return m ? m.playerIds.slice() : [];
+}
+function sortedPlayers(){
+  const last={};
+  DB.matches.forEach(m=>m.playerIds.forEach(id=>{ if(!last[id]||m.date>last[id]) last[id]=m.date; }));
+  return DB.players.slice().sort((a,b)=>(last[b.id]||"").localeCompare(last[a.id]||"")||a.name.localeCompare(b.name));
+}
+function openPick(){
+  const g=def(setup.game), full=setup.sel.length>=g.max;
+  let h='<div class="briefhead"><div><h3>Wer spielt mit</h3><div class="sub">'+people(g)+'</div></div>'+closeX()+'</div>';
+  if(DB.players.length) h+='<div class="pick">'+sortedPlayers().map(p=>{
+    const i=setup.sel.indexOf(p.id);
+    return '<button class="'+(i>=0?"on":full?"off":"")+'" data-act="togglep" data-id="'+p.id+'">'+(i>=0?'<span class="ord">'+(i+1)+'</span>':'')+esc(p.name)+'</button>';
+  }).join("")+'</div>';
+  h+='<div class="row"><input type="text" id="newname" placeholder="Neuer Name" maxlength="18"><button class="btn small" style="height:48px" data-act="addplayer">Dazu</button></div>';
+  h+='<div class="btnrow"><button class="btn accent" data-act="closebrief">Fertig</button></div>';
+  openSheet(h);
+  const i=document.getElementById("newname");
+  i.addEventListener("keydown",e=>{ if(e.key==="Enter") addPlayer(i); });
+}
+function closeX(){ return '<button class="closex" data-act="closebrief" aria-label="Schließen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3L15 15M15 3L3 15"/></svg></button>'; }
+function openSheet(h){
+  const root=document.getElementById("sheetroot");
+  root.innerHTML='<div class="sheetbg" id="sheetbg"><div class="sheet">'+h+'</div></div>';
+  root.querySelector("#sheetbg").addEventListener("click", e=>{ if(e.target.id==="sheetbg") root.innerHTML=""; });
+}
+function optRow(k, label, value, chips){
+  const on=setup.open===k;
+  return '<div class="opt"><button data-act="optopen" data-k="'+k+'" aria-expanded="'+on+'"><span>'+label+'</span><span class="v">'+value+'</span></button>'+(on?'<div class="chips">'+chips+'</div>':'')+'</div>';
+}
 function viewSetup(){
   const g=def(setup.game);
-  let h='<h2>Wer spielt mit</h2><div class="chips">';
-  DB.players.forEach(p=>{
-    const i=setup.sel.indexOf(p.id);
-    h += '<button class="chip'+(i>=0?" on":"")+'" data-act="togglep" data-id="'+p.id+'">'+(i>=0?'<span class="ord">'+(i+1)+'</span>':'')+esc(p.name)+'</button>';
-  });
-  h += '</div>';
-  h += '<div class="card" style="margin-top:11px"><div class="row"><input type="text" id="newname" placeholder="Neuer Name" maxlength="18"><button class="btn small" data-act="addplayer">Anlegen</button></div></div>';
-  h += '<div class="tiny">'+g.min+' bis '+g.max+' Spieler, Reihenfolge nach Auswahl.'+(setup.game==="wizard"&&setup.sel.length>=3?" Ergibt "+wizardRounds(setup.sel.length)+" Runden.":"")+'</div>';
+  let h='<div class="h2row"><h2>Wer spielt mit</h2><span class="tiny">'+people(g)+(setup.game==="wizard"&&setup.sel.length>=3?", "+wizardRounds(setup.sel.length)+" Runden":"")+'</span></div><div class="team">';
+  setup.sel.forEach((id,i)=> h+='<span class="person"><span class="ord">'+(i+1)+'</span>'+esc(playerName(id))+'<button data-act="togglep" data-id="'+id+'" aria-label="'+esc(playerName(id))+' entfernen">×</button></span>');
+  if(setup.sel.length<g.max) h+='<button class="addperson" data-act="pick">+ '+(setup.sel.length?"Person":"Leute auswählen")+'</button>';
+  h+='</div>';
+  let o='';
   if(g.target!==undefined && g.mode==="rounds"){
-    const cur = setup.target===undefined ? g.target : setup.target;
-    h += '<h2>Zielpunktzahl</h2><div class="chips">';
-    const T=g.targets||[100,150,200,250,300];
-    T.forEach(n=> h+='<button class="chip'+(cur===n?" on":"")+'" data-act="settarget" data-n="'+n+'">'+(n||"ohne Ziel")+'</button>');
-    h += '<button class="chip'+(T.includes(cur)?"":" on")+'" data-act="settarget" data-n="custom">'+(T.includes(cur)?"anderer Wert":cur||"ohne Ziel")+'</button></div>';
+    const cur = setup.target===undefined ? g.target : setup.target, T=g.targets||[100,150,200,250,300];
+    let c='';
+    T.forEach(n=> c+='<button class="chip'+(cur===n?" on":"")+'" data-act="settarget" data-n="'+n+'">'+(n||"ohne Ziel")+'</button>');
+    c+='<button class="chip'+(T.includes(cur)?"":" on")+'" data-act="settarget" data-n="custom">'+(T.includes(cur)?"anderer Wert":cur||"ohne Ziel")+'</button>';
+    o+=optRow("target","Gespielt wird bis",cur||"ohne Ziel",c);
   }
   if(g.bestOf){
     const n=setup.bestOf||1;
-    h += '<h2>Modus</h2><div class="chips">';
-    [1,3,5].forEach(k=> h+='<button class="chip'+(n===k?" on":"")+'" data-act="setbestof" data-n="'+k+'">'+(k===1?"Einzelspiel":"Best of "+k)+'</button>');
-    h += '</div><div class="tiny">Bei Best of zählt die ganze Serie als eine Partie, der Sieg geht an die Person mit der Mehrheit der Einzelspiele.</div>';
+    o+=optRow("bestof","Modus",n===1?"Einzelspiel":"Best of "+n,[1,3,5].map(k=>'<button class="chip'+(n===k?" on":"")+'" data-act="setbestof" data-n="'+k+'">'+(k===1?"Einzelspiel":"Best of "+k)+'</button>').join(""));
   }
   if(g.bidRules){
-    const r = setup.bidRule||"nomatch";
-    h += '<h2>Ansageregel</h2><div class="chips">'+
-      '<button class="chip'+(r==="nomatch"?" on":"")+'" data-act="setbidrule" data-r="nomatch">Ansagen dürfen nicht aufgehen</button>'+
-      '<button class="chip'+(r==="free"?" on":"")+'" data-act="setbidrule" data-r="free">ohne Sperre</button></div>'+
-      '<div class="tiny">Originalregel: die Ansagen dürfen zusammen nie genau die Stichzahl der Runde ergeben. Sobald alle anderen stehen, ist die Zahl gesperrt, die es aufgehen ließe.</div>';
+    const free=setup.bidRule==="free";
+    o+='<div class="opt"><button data-act="setbidrule" data-r="'+(free?"nomatch":"free")+'"><span>Ansagen dürfen aufgehen</span><span class="v">'+(free?"ja":"nein")+'</span></button></div>';
   }
-  h += ruleBox(g);
+  if(setup.game==="skyjo")
+    o+='<div class="opt"><button data-act="setdouble"><span>Punkte verdoppeln</span><span class="v">'+(setup.doubling===false?"nein":"ja")+'</span></button></div>';
+  if(o) h+='<h2>Einstellungen</h2><div class="opts">'+o+'</div>';
   return h;
 }
 function barSetup(){
   const g=def(setup.game);
   const ok = setup.sel.length>=g.min && setup.sel.length<=g.max;
-  return '<button class="btn accent" data-act="start"'+(ok?"":" disabled")+'>Partie starten</button>';
+  const miss=g.min-setup.sel.length;
+  return '<button class="btn accent" data-act="start"'+(ok?"":" disabled")+'>'+(ok?"Los geht’s":miss===1?"Noch eine Person":"Noch "+miss+" Leute")+'</button>';
 }
 function addPlayer(inp){
   const name=(inp.value||"").trim(); if(!name) return;
   const p={id:uid(),name}; DB.players.push(p);
   if(view==="setup" && setup.sel.length < def(setup.game).max) setup.sel.push(p.id);
   save(); render();
+  if(view==="setup") openPick();
 }
 /* Einstellungen einer früheren Partie übernehmen, sonst Standard */
 function optsFrom(r, gk){
@@ -1461,13 +1539,16 @@ function scoreTable(m,g,cellFn){
     h+='<div class="btnrow"><button class="btn outline small" data-act="toggletable">'+(tableOpen?"Nur die letzten Runden":"Alle "+m.rounds.length+" Runden zeigen")+'</button></div>';
   return h;
 }
-function ruleBox(g){
-  return '<details class="rules"><summary>Regelannahme</summary><div class="body">'+esc(g.rules)+'</div></details>';
-}
-function playFoot(m,g,extra){
-  return ruleBox(g)+'<div class="footlinks">'+
-    '<button data-act="order">Reihenfolge ändern</button>'+(extra||'')+
-    '<button class="quit" data-act="cancel">Partie verwerfen</button></div>';
+/* Alles Seltene steckt im Menü oben rechts */
+function openMenu(m){
+  const g=def(m.game), n=m.rounds.length, rows=[];
+  if(n) rows.push(["editround","Runde "+n+" korrigieren","",' data-i="'+(n-1)+'"'],["undoround","Runde "+n+" löschen",""]);
+  if((m.games||[]).length) rows.push(["undogame","Letztes Spiel zurücknehmen",""]);
+  if(m.game==="skyjo") rows.push(["toggledbl","Punkte verdoppeln",m.opts.doubling?"ja":"nein"]);
+  rows.push(["order",m.mode==="wizard"?"Reihenfolge und Geber":"Reihenfolge ändern",""],["cancel","Partie verwerfen","",'',"bad"]);
+  let h='<div class="briefhead"><div><h3>'+esc(g.name)+'</h3></div>'+closeX()+'</div><div id="menusheet">';
+  rows.forEach((o,i)=> h+='<button class="menurow'+(i?"":" first")+(o[4]?" "+o[4]:"")+'" data-act="'+o[0]+'"'+(o[3]||"")+'><span>'+o[1]+'</span><span class="v">'+o[2]+'</span></button>');
+  openSheet(h+'</div>');
 }
 function roundsView(m,g){
   let h = scoreTable(m,g,(r,id)=>{
@@ -1479,24 +1560,17 @@ function roundsView(m,g){
   if(tgt){
     const far=Math.max(...vals,0), pct=Math.min(100,Math.round(far/tgt*100));
     const front=m.playerIds.filter(id=>t[id]===far).map(playerName).join(" und ");
-    h+='<div class="progress"><div class="lbl"><span>'+esc(front)+' noch '+Math.max(0,tgt-far)+' bis zum Ende</span><span>'+far+' / '+tgt+'</span></div><div class="barbg"><div class="barfill" style="width:'+pct+'%"></div></div></div>';
+    h+='<div class="progress"><div class="lbl"><span>'+(far>0?esc(front)+' noch '+Math.max(0,tgt-far)+' bis zum Ende':'Gespielt wird bis '+tgt)+'</span><span>'+far+' / '+tgt+'</span></div><div class="barbg"><div class="barfill" style="width:'+pct+'%"></div></div></div>';
   }
-  if(m.rounds.length) h+='<div class="tiny" style="margin-top:10px">Tipp auf R'+m.rounds.length+' korrigiert diese Runde.</div>';
-  h+=playFoot(m,g,
-    (m.rounds.length?'<button data-act="undoround">Letzte Runde löschen</button>':'')+
-    (m.game==="skyjo"?'<button data-act="toggledbl">Verdopplung: '+(m.opts.doubling?"an":"aus")+'</button>':''));
   return h;
 }
 function wizardView(m,g){
   const nr=Math.min(m.rounds.length+1,m.maxRounds);
-  const ruleTxt={nomatch:"Ansagen dürfen nicht aufgehen",free:"ohne Sperre"}[bidRuleOf(m)];
-  let h='<div class="tiny" style="margin-bottom:9px">Runde '+nr+' von '+m.maxRounds+' · Geber: '+esc(playerName(dealerOf(m,nr)))+' · '+esc(ruleTxt)+(m.pending&&m.pending.nr===nr?' · Ansagen stehen schon':'')+'</div>';
+  let h='<div class="facts"><span>Runde <b>'+nr+'</b> von '+m.maxRounds+'</span><span>Geber: <b>'+esc(playerName(dealerOf(m,nr)))+'</b></span>'+(m.pending&&m.pending.nr===nr?'<span>Ansagen stehen</span>':'')+'</div>';
   h += scoreTable(m,g,(r,id)=>{
     const v=r&&r.final?r.final[id]:undefined, b=r&&r.bids?r.bids[id]:undefined, st=r&&r.tricks?r.tricks[id]:undefined;
     return '<td class="'+(v<0?"neg":"")+'">'+(v===undefined?"–":v)+'<sup class="mark" style="color:var(--muted)">'+(b===undefined?"":b+"/"+st)+'</sup></td>';
   });
-  h+='<div class="tiny" style="margin-top:9px">Kleine Zahl ist Ansage durch Stiche. Tipp auf den Rundenkopf korrigiert die Runde.</div>';
-  h+=playFoot(m,g,(m.rounds.length?'<button data-act="undoround">Letzte Runde löschen</button>':''));
   return h;
 }
 function tallyView(m,g){
@@ -1509,7 +1583,6 @@ function tallyView(m,g){
       '<button class="btn small outline" data-act="tallyundo" data-id="'+id+'"'+(l.length?"":" disabled")+'>↶</button></div>';
   });
   h+='<div class="btnrow"><button class="btn outline small" data-act="tallyall">Reihum ab '+esc(playerName(m.playerIds[0]))+'</button></div>';
-  h+=playFoot(m,g);
   return h;
 }
 function catsView(m,g){
@@ -1523,7 +1596,6 @@ function catsView(m,g){
     h+='</tr>';
   });
   h+='</tbody><tfoot><tr><td>Summe</td><td>'+t[a]+'</td><td>'+t[b]+'</td></tr></tfoot></table></div>';
-  h+='<div class="tiny" style="margin-top:9px">Tipp auf eine Zeile öffnet das Zahlenfeld, Weiter springt zur nächsten Kategorie.</div>';
   if(g.instant){
     h+='<h2>Sofortsieg</h2><div class="chips">';
     m.playerIds.forEach(id=>{
@@ -1532,7 +1604,6 @@ function catsView(m,g){
     });
     h+='</div>';
   }
-  h+=playFoot(m,g);
   return h;
 }
 function formulaView(m,g){
@@ -1545,7 +1616,6 @@ function formulaView(m,g){
       '<button class="btn small outline" style="flex:1" data-act="editformula" data-i="'+(m.playerIds.indexOf(id)*2+1)+'">Lücken '+(f.empty||0)+'</button></div>'+
       '<div class="chips" style="margin-top:8px"><button class="chip'+(f.bonus?" on":"")+'" data-act="togglebonus" data-id="'+id+'">Bonusplättchen +7</button></div></div>';
   });
-  h+=playFoot(m,g);
   return h;
 }
 function bestOfN(m){ return (m.opts && m.opts.bestOf) || 1; }
@@ -1567,10 +1637,9 @@ function winnerView(m,g){
       h+='</div></div>';
     });
   }
-  h+='<h2>'+(g.loser?"Wer ist der "+g.loser:n>1?"Wer hat dieses Spiel gewonnen":"Wer hat gewonnen")+'</h2><div class="chips">';
-  m.playerIds.forEach(id=>h+='<button class="chip" data-act="setwinner" data-id="'+id+'">'+esc(playerName(id))+'</button>');
-  h+='</div><div class="tiny" style="margin-top:9px">'+(n>1?"Ein Tipp zählt das Spiel, die Partie endet bei "+needWins(m)+" Siegen.":"Ein Tipp speichert die Partie.")+'</div>';
-  h+=playFoot(m,g,(n>1&&games.length?'<button data-act="undogame">Letztes Spiel zurück</button>':''));
+  h+='<h2>'+(g.loser?"Wer ist der "+g.loser:n>1?"Wer hat dieses Spiel gewonnen":"Wer hat gewonnen")+'</h2><div class="winpick">';
+  m.playerIds.forEach(id=>h+='<button data-act="setwinner" data-id="'+id+'">'+esc(playerName(id))+'</button>');
+  h+='</div>';
   return h;
 }
 function recordGame(m,id){
@@ -1885,18 +1954,18 @@ function headToHead(rel){
   if(!list.length) return "";
   let h='<h2>Direktvergleich</h2><div class="tablewrap"><table class="score"><thead><tr><th>Paarung</th><th>Partien</th><th>Siege</th></tr></thead><tbody>';
   list.forEach(p=> h+='<tr><td>'+esc(playerName(p.a))+' gegen '+esc(playerName(p.b))+'</td><td>'+p.n+'</td><td>'+p.wa+' : '+p.wb+'</td></tr>');
-  return h+'</tbody></table></div><div class="tiny">Gezählt werden nur Partien, in denen beide mitgespielt haben.</div>';
+  return h+'</tbody></table></div>';
 }
 
 function viewPlayers(){
   let h='<div class="card"><div class="row"><input type="text" id="newname2" placeholder="Neuer Name" maxlength="18"><button class="btn small" data-act="addplayer2">Anlegen</button></div></div>';
-  if(!DB.players.length) return h+'<div class="empty">Noch keine Spieler.</div>';
+  if(!DB.players.length) return h+'<div class="empty">Noch niemand angelegt.</div>';
   DB.players.forEach(p=>{
     const n=DB.matches.filter(m=>m.playerIds.includes(p.id)).length;
     const w=DB.matches.filter(m=>m.winnerIds.includes(p.id)).length;
-    h+='<div class="hist"><div class="txt"><div class="g">'+esc(p.name)+'</div><div class="d">'+n+' Partien, '+w+' Siege</div></div><button class="x" data-act="renamep" data-id="'+p.id+'">✎</button><button class="x" data-act="delp" data-id="'+p.id+'">×</button></div>';
+    h+='<div class="hist"><div class="txt"><div class="g">'+esc(p.name)+'</div><div class="d">'+(n?n+(n===1?' Partie, ':' Partien, ')+w+(w===1?' Sieg':' Siege'):'noch nicht gespielt')+'</div></div><button class="x" data-act="renamep" data-id="'+p.id+'">✎</button><button class="x" data-act="delp" data-id="'+p.id+'">×</button></div>';
   });
-  return h+'<div class="tiny">Gelöschte Spieler bleiben in alten Partien sichtbar.</div>';
+  return h;
 }
 function viewData(){
   let d='';
@@ -1905,13 +1974,11 @@ function viewData(){
     else if(diag.error) d='<div class="warn" style="margin-top:8px">Prüfung fehlgeschlagen: '+esc(diag.error)+'</div>';
     else {
       const mismatch = diag.worker && diag.worker!==diag.page;
-      d='<div class="'+(mismatch?"warn":"tiny")+'" style="margin-top:8px">'+
-        'Hier läuft '+esc(diag.running)+' · auf dem Server: index.html '+esc(diag.page)+', sw.js '+esc(diag.worker||"nicht lesbar")+
-        (mismatch?'<br>Die beiden Dateien gehören nicht zusammen. Lade beide noch einmal hoch.':'')+'</div>';
+      if(mismatch) d='<div class="warn" style="margin-top:8px">Die Dateien auf dem Server passen nicht zusammen: index.html '+esc(diag.page)+', sw.js '+esc(diag.worker)+'. Lade beide noch einmal hoch.</div>';
     }
   }
-  let h='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">App</div><div class="tiny">Version '+APP_VERSION+'. Beim Start prüft die App, ob auf dem Server eine neuere Datei liegt.</div>'+d+'<div class="btnrow"><button class="btn outline" data-act="checkupdate">Jetzt prüfen</button>'+(updateReady?'<button class="btn accent" data-act="applyupdate">Version '+esc(updateReady)+' laden</button>':'')+'</div></div>';
-  h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">Sicherung</div><div class="tiny">'+DB.matches.length+' Partien, '+DB.players.length+' Spieler, gespeichert nur in diesem Browser.'+(DB.lastExport?' Zuletzt gesichert am '+fmtDate(DB.lastExport)+(unsaved().length?', seitdem '+unsaved().length+' neu':'')+'.':' Noch nie gesichert.')+'</div><div class="btnrow"><button class="btn outline" data-act="export">Exportieren</button><button class="btn outline" data-act="importclick">Importieren</button></div><input type="file" id="importfile" accept="application/json" hidden></div>';
+  let h='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">App</div><div class="tiny">Version '+APP_VERSION+'</div>'+d+'<div class="btnrow"><button class="btn outline" data-act="checkupdate">Nach Update suchen</button>'+(updateReady?'<button class="btn accent" data-act="applyupdate">Version '+esc(updateReady)+' laden</button>':'')+'</div></div>';
+  h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">Sicherung</div><div class="tiny">'+DB.matches.length+(DB.matches.length===1?' Partie, ':' Partien, ')+DB.players.length+' Leute, gespeichert nur in diesem Browser.'+(DB.lastExport?' Zuletzt gesichert am '+fmtDate(DB.lastExport)+(unsaved().length?', seitdem '+unsaved().length+' neu':'')+'.':' Noch nie gesichert.')+'</div><div class="btnrow"><button class="btn outline" data-act="export">Exportieren</button><button class="btn outline" data-act="importclick">Importieren</button></div><input type="file" id="importfile" accept="application/json" hidden></div>';
   if((DB.templates||[]).length){
     h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:7px">Eigene Spiele</div>';
     DB.templates.forEach(t=> h+='<div class="row between" style="padding:6px 0"><span>'+esc(t.name)+'</span><button class="x" data-act="deltpl" data-id="'+t.id+'">×</button></div>');
@@ -2075,7 +2142,7 @@ function openBrief(key){
   const deck=!g.decks ? "fr" : (both ? (briefDeck||(DB.deck==="by"?"by":"fr")) : g.decks[0]);
   const note=DB.notes[key]||"";
   const house='<h4>Eure Hausregeln</h4><textarea id="housenote" rows="'+(note?Math.min(8,note.split("\n").length+1):2)+'" maxlength="1500" placeholder="Was gilt bei euch anders?">'+esc(note)+'</textarea>';
-  let h='<div class="briefhead"><div><h3>'+esc(g.name)+' in Kürze</h3><div class="sub">'+(b?"Gedächtnisstütze, kein vollständiges Regelwerk.":esc(g.rules))+'</div></div><button class="closex" data-act="closebrief" aria-label="Schließen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3L15 15M15 3L3 15"/></svg></button></div><div class="brief">';
+  let h='<div class="briefhead"><div><h3>'+esc(g.name)+' in Kürze</h3><div class="sub">'+(b?"Kurzfassung, kein vollständiges Regelwerk.":esc(g.rules))+'</div></div><button class="closex" data-act="closebrief" aria-label="Schließen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3L15 15M15 3L3 15"/></svg></button></div><div class="brief">';
   if(both) h+='<div class="chips deckf">'+["fr","by"].map(d=>'<button class="chip'+(d===deck?" on":"")+'" data-act="briefdeck" data-id="'+key+'" data-v="'+d+'">'+DECKS[d]+'</button>').join("")+'</div>';
   if(note||!b) h+=house;
   const cut=h.length;
@@ -2089,6 +2156,7 @@ function openBrief(key){
   (b.extra||[]).forEach(sec=>{ h+='<h4>'+esc(sec.h)+'</h4>'+briefList(sec.items, false); });
   if(b.note) h+='<div class="note">'+b.note+'</div>';
   }
+  if(b) h+='<h4>So zählt die App</h4><div class="note" style="margin-top:0">'+esc(g.rules)+(g.mode==="wizard"?" Die kleine Zahl in der Tabelle ist Ansage durch Stiche.":"")+'</div>';
   h=h.slice(0,cut)+deckText(h.slice(cut),deck);
   if(!note&&b) h+=house;
   h+='</div>';
@@ -2155,17 +2223,18 @@ document.addEventListener("visibilitychange", ()=>{
 document.addEventListener("click", e=>{
   const b=e.target.closest("[data-act]"); if(!b) return;
   const act=b.getAttribute("data-act"), id=b.getAttribute("data-id"), m=DB.current;
+  if(b.closest("#menusheet")) document.getElementById("sheetroot").innerHTML="";
   if(act==="newgame"){
     const gk=b.getAttribute("data-game");
-    setup=Object.assign({game:gk,sel:[]}, optsFrom(DB.matches.filter(x=>x.game===gk&&x.opts).sort((x,y)=>y.date.localeCompare(x.date))[0], gk));
+    setup=Object.assign({game:gk,sel:lastLineup(gk)}, optsFrom(DB.matches.filter(x=>x.game===gk&&x.opts).sort((x,y)=>y.date.localeCompare(x.date))[0], gk));
     go("setup");
   }
   else if(act==="settarget"){
     const n=b.getAttribute("data-n");
     if(n==="custom"){
       Pad.open({title:"Zielpunktzahl", layout:"digits", fields:[{key:"t",label:"Ziel",value:setup.target||""}],
-        onDone:v=>{ setup.target=v.t; render(); }});
-    } else { setup.target=toInt(n); render(); }
+        onDone:v=>{ setup.target=v.t; setup.open=null; render(); }});
+    } else { setup.target=toInt(n); setup.open=null; render(); }
   }
   else if(act==="setbidrule"){ setup.bidRule=b.getAttribute("data-r"); render(); }
   else if(act==="newcustom"){ draftTpl={name:"",dir:"high",target:0,accent:CUSTOM_ACCENTS[0]}; go("custom"); }
@@ -2181,7 +2250,7 @@ document.addEventListener("click", e=>{
     if(!nm) return alert("Das Spiel braucht einen Namen.");
     const t={id:"c:"+uid(), name:nm, dir:draftTpl.dir, target:draftTpl.target, accent:draftTpl.accent};
     DB.templates.push(t); save();
-    setup={game:t.id,sel:[],target:t.target,bidRule:"nomatch"}; go("setup");
+    setup={game:t.id,sel:lastLineup(t.id),target:t.target,bidRule:"nomatch"}; go("setup");
   }
   else if(act==="deltpl"){
     if(confirm("Vorlage löschen? Gespeicherte Partien bleiben erhalten.")){ DB.templates=DB.templates.filter(t=>t.id!==id); delete DB.notes[id]; save(); render(); }
@@ -2197,12 +2266,13 @@ document.addEventListener("click", e=>{
   else if(act==="togglep"){
     const g=def(setup.game), i=setup.sel.indexOf(id);
     if(i>=0) setup.sel.splice(i,1); else if(setup.sel.length<g.max) setup.sel.push(id);
-    render();
+    const inSheet=!!b.closest(".sheet");
+    render(); if(inSheet) openPick();
   }
   else if(act==="addplayer") addPlayer(document.getElementById("newname"));
   else if(act==="addplayer2") addPlayer(document.getElementById("newname2"));
   else if(act==="renamep"){ const p=DB.players.find(x=>x.id===id); const n=prompt("Neuer Name",p.name); if(n&&n.trim()){p.name=n.trim();save();render();} }
-  else if(act==="delp"){ const p=DB.players.find(x=>x.id===id); if(confirm(p.name+" löschen?")){ DB.players=DB.players.filter(x=>x.id!==id); save(); render(); } }
+  else if(act==="delp"){ const p=DB.players.find(x=>x.id===id); if(confirm(p.name+" löschen? In alten Partien bleibt der Name stehen.")){ DB.players=DB.players.filter(x=>x.id!==id); save(); render(); } }
   else if(act==="start") startMatch();
   else if(act==="addround") openRound(m,null);
   else if(act==="editround") openRound(m, toInt(b.getAttribute("data-i")));
@@ -2217,7 +2287,7 @@ document.addEventListener("click", e=>{
   else if(act==="instant") finishMatch(m,{winnerIds:[id],special:b.getAttribute("data-kind")});
   else if(act==="setwinner") recordGame(m,id);
   else if(act==="undogame"){ if(m.games&&m.games.length){ m.games.pop(); save(); render(); } }
-  else if(act==="setbestof"){ setup.bestOf=toInt(b.getAttribute("data-n")); render(); }
+  else if(act==="setbestof"){ setup.bestOf=toInt(b.getAttribute("data-n")); setup.open=null; render(); }
   else if(act==="toggletable"){ tableOpen=!tableOpen; render(); }
   else if(act==="brief"){ briefDeck=null; openBrief(b.getAttribute("data-game")); }
   else if(act==="closebrief"){ document.getElementById("sheetroot").innerHTML=""; }
@@ -2248,6 +2318,10 @@ document.addEventListener("click", e=>{
   else if(act==="hometab"){ DB.homeTab=b.getAttribute("data-v"); save(); render(); }
   else if(act==="deck"){ DB.deck=b.getAttribute("data-v"); save(); render(); }
   else if(act==="briefdeck"){ briefDeck=b.getAttribute("data-v"); openBrief(id); }
+  else if(act==="menu") openMenu(m);
+  else if(act==="pick") openPick();
+  else if(act==="optopen"){ const k=b.getAttribute("data-k"); setup.open=setup.open===k?null:k; render(); }
+  else if(act==="setdouble"){ setup.doubling=setup.doubling===false; render(); }
   else if(act==="snooze"){ DB.snooze=new Date(Date.now()+7*864e5).toISOString(); save(); render(); }
   else if(act==="importclick") document.getElementById("importfile").click();
   else if(act==="checkupdate") checkUpdate(true);
