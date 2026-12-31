@@ -41,8 +41,7 @@ button{cursor:pointer;touch-action:manipulation}
 
 /* Kopfleiste */
 .topbar{
-  position:sticky;top:0;z-index:30;background:rgba(16,18,21,.92);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  position:sticky;top:0;z-index:30;background:var(--bg);
   border-bottom:1px solid var(--line);
   padding:9px calc(var(--pad) + env(safe-area-inset-right)) 9px calc(var(--pad) + env(safe-area-inset-left));
   padding-top:calc(9px + env(safe-area-inset-top));
@@ -92,10 +91,9 @@ h2:first-child{margin-top:2px}
 /* Feste Aktionsleiste */
 .actionbar{
   position:fixed;left:0;right:0;bottom:0;z-index:25;
-  background:linear-gradient(to top,var(--bg) 62%,rgba(16,18,21,0));
-  padding:14px calc(var(--pad) + env(safe-area-inset-right)) 14px calc(var(--pad) + env(safe-area-inset-left));
-  padding-bottom:calc(14px + env(safe-area-inset-bottom));
-  display:flex;gap:8px;width:100%;max-width:640px;margin:0 auto;
+  background:var(--bg);border-top:1px solid var(--line);
+  padding:10px max(calc(var(--pad) + env(safe-area-inset-right)),calc((100% - 640px)/2 + var(--pad))) calc(10px + env(safe-area-inset-bottom)) max(calc(var(--pad) + env(safe-area-inset-left)),calc((100% - 640px)/2 + var(--pad)));
+  display:flex;gap:8px;
 }
 .actionbar .btn{flex:1}
 
@@ -137,6 +135,19 @@ details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:
 .footlinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:2px}
 .footlinks button{font-size:12.5px;color:var(--muted);padding:7px 0;text-align:left}
 .footlinks button.quit{color:var(--danger);opacity:.75}
+
+/* Kurzregeln */
+.brief h4{font-size:11.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);margin:16px 0 7px;font-weight:700}
+.brief h4:first-child{margin-top:4px}
+.brief ul{list-style:none;margin:0;padding:0}
+.brief li{display:flex;gap:9px;font-size:14.5px;line-height:1.45;padding:4px 0}
+.brief li .bk{flex:0 0 auto;width:17px;font-family:var(--mono);font-size:12px;color:var(--muted);padding-top:3px}
+.brief li b{font-weight:650}
+.brief .either{background:var(--surface2);border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.brief .either .tag{padding:0;background:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;display:block;margin-bottom:3px}
+.brief .art{background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:13px 12px;margin:11px 0 3px}
+.brief .art svg{display:block;width:100%;height:auto}
+.brief .note{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:9px}
 
 /* Serie, Best of */
 .serie{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
@@ -248,12 +259,12 @@ input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:
 </style>
 </head>
 <body>
-<div class="topbar"><div class="topinner"><span class="dot" id="tdot"></span><h1 id="ttitle">Punkteblock</h1><button class="ghostbtn" id="tback" hidden>Zurück</button></div></div>
+<div class="topbar"><div class="topinner"><span class="dot" id="tdot"></span><h1 id="ttitle">Punkteblock</h1><button class="ghostbtn" id="trules" data-act="brief" hidden>Regeln</button><button class="ghostbtn" id="tback" hidden>Zurück</button></div></div>
 <div class="wrap" id="app"></div>
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.5.1";
+const APP_VERSION = "2.6.1";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -351,23 +362,121 @@ const GAMES = {
     name:"Skyjo", accent:"#3FA9E0", pip:"SK", mode:"rounds", min:2, max:8,
     sub:"Runden bis 100", target:100, dir:"low",
     keypad:{layout:"digits", negative:true, sum:true},
+    brief:{
+      setup:[
+        "Alle 150 Karten mischen. Jeder bekommt <b>12 verdeckte Karten</b>, ausgelegt als 4 Spalten zu je 3.",
+        "Eine Karte offen in die Mitte als Ablagestapel, der Rest verdeckt daneben.",
+        "Jeder deckt <b>2 eigene Karten</b> auf.",
+        "Wer die höhere Summe dieser zwei Karten hat, beginnt. Später beginnt, wer die letzte Runde beendet hat."
+      ],
+      turn:[
+        {tag:"Entweder", text:"<b>Offene Karte</b> vom Ablagestapel nehmen. Sie muss sofort gegen eine eigene Karte getauscht werden."},
+        {tag:"Oder", text:"<b>Verdeckte Karte</b> ziehen und ansehen. Dann entweder gegen eine eigene tauschen, oder abwerfen und dafür eine eigene verdeckte Karte aufdecken."}
+      ],
+      extra:[
+        {h:"Punkte", items:[
+          "Am Rundenende zählt jeder seine 12 Karten zusammen, die verdeckten werden aufgedeckt.",
+          "Kartenwerte gehen von <b>-2 bis 12</b>, Minus hilft also.",
+          "Wer die Runde beendet hat und <b>nicht allein</b> die wenigsten Punkte hat, bekommt seine Rundenpunkte <b>verdoppelt</b>. Nur bei positiven Punkten.",
+          "Bei 100 Punkten ist Schluss, die wenigsten Punkte gewinnen."
+        ]},
+        {h:"Spalten räumen", items:[
+          "Drei <b>gleiche</b> Karten übereinander in einer Spalte wandern sofort auf den Ablagestapel. Die Spalte zählt dann null."
+        ]}
+      ],
+      note:"Deckt jemand alle 12 Karten auf, ist jeder andere noch genau einmal am Zug. Die verdeckten Karten darfst du beim Tauschen nicht vorher ansehen."
+    },
     rules:"Rundenpunkte werden addiert. Wer zuerst 100 oder mehr erreicht, beendet das Spiel, die niedrigste Summe gewinnt. Wer eine Runde durch Aufdecken beendet und dabei nicht allein die niedrigste Rundenpunktzahl hat, bekommt seine Rundenpunkte verdoppelt, sofern sie über 0 liegen."
   },
   flip7:{
     name:"Flip 7", accent:"#FF5A4D", pip:"7", mode:"rounds", min:2, max:8,
     sub:"Runden bis 200", target:200, dir:"high",
     keypad:{layout:"flip7"},
+    brief:{
+      setup:[
+        "Einen Geber bestimmen, Stapel mischen.",
+        "Der Geber gibt reihum <b>jedem eine Karte offen</b>, sich selbst zuletzt.",
+        "Wird dabei eine Aktionskarte aufgedeckt, wird sie sofort abgehandelt, dann geht das Geben weiter."
+      ],
+      turn:[
+        {tag:"Entweder", text:"<b>Hit.</b> Du nimmst noch eine Karte."},
+        {tag:"Oder", text:"<b>Stay.</b> Du steigst aus und sicherst deine Punkte. Geht nur, wenn mindestens eine Karte vor dir liegt."}
+      ],
+      extra:[
+        {h:"Punkte", items:[
+          "Zahlenkarten zusammenzählen.",
+          "Eine <b>×2</b>-Karte verdoppelt nur diese Kartensumme.",
+          "<b>Danach</b> die Plus-Karten dazuzählen, nicht vorher.",
+          "<b>Flip 7</b>, also sieben verschiedene Zahlen: 15 Punkte extra.",
+          "Wer bustet, bekommt für die Runde <b>0</b>.",
+          "Das Spiel endet nach der Runde, in der jemand 200 erreicht."
+        ]},
+        {h:"Aktionskarten", items:[
+          "<b>Freeze:</b> wer sie bekommt, sichert sofort seine Punkte und ist raus aus der Runde.",
+          "<b>Flip Three:</b> drei Karten nacheinander, Abbruch nur bei Flip 7 oder Bust.",
+          "<b>Second Chance:</b> rettet einmal vor einer Dublette, beide Karten kommen weg."
+        ]}
+      ],
+      note:"Eine Zahl, die schon vor dir liegt, ein zweites Mal: Bust. Die 0 bringt keine Punkte, zählt aber als eigene Zahl für den Flip 7. Nach der Runde wandert der Geberstapel nach links."
+    },
     rules:"Zahlenkarten von 0 bis 12 werden summiert, der ×2-Multiplikator verdoppelt nur diese Kartensumme, danach kommen die Plus-Karten dazu. Sieben verschiedene Zahlenkarten geben 15 Zusatzpunkte. Bei einem Bust gibt es 0 Punkte für die Runde. Das Spiel endet nach der Runde, in der jemand 200 erreicht, höchste Summe gewinnt."
   },
   wizard:{
     name:"Wizard", accent:"#A97BFF", pip:"W", mode:"wizard", min:3, max:6,
     sub:"Ansage und Stiche", dir:"high", bidRules:true,
+    brief:{
+      setup:[
+        "60 Karten: 1 bis 13 in vier Farben, dazu <b>4 Zauberer</b> und <b>4 Narren</b>.",
+        "In Runde 1 bekommt jeder eine Karte, in Runde 2 zwei, und so weiter.",
+        "Die oberste Karte des Reststapels aufdecken, ihre Farbe ist <b>Trumpf</b>.",
+        "Narr als Trumpfkarte: kein Trumpf. Zauberer: der Geber wählt die Farbe, nachdem er seine Karten gesehen hat. Letzte Runde: kein Trumpf, weil nichts übrig ist."
+      ],
+      turn:[
+        "<b>Ansagen.</b> Ab links vom Geber sagt jeder reihum, wie viele Stiche er holen will.",
+        "<b>Stechen.</b> Links vom Geber kommt raus, dann reihum."
+      ],
+      extra:[
+        {h:"Punkte", items:[
+          "Ansage <b>genau getroffen</b>: 20 Punkte plus 10 je gewonnenem Stich.",
+          "<b>Daneben</b>: 10 Minuspunkte je Stich Differenz, egal in welche Richtung.",
+          "Eine 0 richtig angesagt bringt also 20 Punkte."
+        ]},
+        {h:"Wer sticht", items:[
+          "Angespielte Farbe <b>bedienen</b>, wenn du kannst.",
+          "Zauberer und Narr darfst du <b>immer</b> spielen, auch wenn du bedienen könntest.",
+          "Der <b>erste Zauberer</b> im Stich gewinnt.",
+          "Sonst der höchste Trumpf, sonst die höchste Karte der angespielten Farbe.",
+          "Nur Narren im Stich: der erste gewinnt."
+        ]}
+      ],
+      note:"Die Ansagen dürfen zusammen nicht genau die Stichzahl der Runde ergeben. Die App sperrt die Zahl, die es aufgehen ließe. Spielt ein Narr aus, bestimmt die zweite Karte die Farbe."
+    },
     rules:"Die Rundenzahl ergibt sich aus 60 Karten geteilt durch die Spielerzahl, also 20 Runden zu dritt, 15 zu viert, 12 zu fünft, 10 zu sechst. Die Ansagen dürfen zusammen nie genau die Stichzahl der Runde ergeben; der Geber sagt zuletzt an, und gesperrt ist immer die Zahl, die die Summe aufgehen ließe. Wer seine Ansage genau trifft, bekommt 20 Punkte plus 10 je gewonnenem Stich. Bei Abweichung gibt es 10 Minuspunkte je Stich Differenz. Höchste Summe gewinnt."
   },
   qwirkle:{
     name:"Qwirkle", accent:"#22C07A", pip:"Q", mode:"tally", min:2, max:4,
     sub:"Laufende Punkte", dir:"high",
     keypad:{layout:"digits", sum:true, quick:[{label:"Qwirkle +6", v:6}]},
+    brief:{
+      art:"qwirkle",
+      setup:[
+        "Alle 108 Steine in den Beutel, gut mischen.",
+        "Jeder zieht <b>6 Steine</b> und stellt sie verdeckt vor sich auf.",
+        "Wer die meisten Übereinstimmungen auf der Hand hat, legt sie als Reihe in die Mitte und beginnt. Gleichstand: der Jüngste.",
+        "Weiter im Uhrzeigersinn."
+      ],
+      turn:[
+        {tag:"Entweder", text:"<b>Anlegen.</b> Ein oder mehrere Steine an die Auslage legen, alle in <b>derselben</b> Reihe. Danach auf 6 nachziehen."},
+        {tag:"Oder", text:"<b>Tauschen.</b> 1 bis 6 Steine beiseite, gleiche Anzahl nachziehen, die alten zurück in den Beutel. Damit ist der Zug vorbei."}
+      ],
+      extra:[{h:"Punkte", items:[
+        "Jeder Stein einer Reihe, die du gebildet oder ergänzt hast, zählt <b>1 Punkt</b>, auch die Steine, die schon lagen.",
+        "Ein Stein, der zu zwei Reihen gehört, zählt in <b>beiden</b> Reihen mit.",
+        "<b>Qwirkle</b>, also eine volle Reihe aus 6 Steinen: 6 Punkte für die Steine plus 6 extra, zusammen 12.",
+        "Wer zuerst alle Steine los ist, bekommt am Ende <b>6 Punkte</b> extra."
+      ]}],
+      note:"Wer nicht anlegen kann, muss tauschen. Die neuen Steine müssen nicht direkt nebeneinander liegen, aber jeder muss an einen ausliegenden Stein grenzen. Eine Reihe hat höchstens 6 Steine."
+    },
     rules:"Punkte werden laufend addiert. Eine vollständige Reihe aus sechs Teilen gibt 6 Zusatzpunkte, wer zuerst alle Teile ablegt, bekommt am Ende 6 Zusatzpunkte. Höchste Summe gewinnt."
   },
   duel:{
@@ -385,6 +494,31 @@ const GAMES = {
       {k:"muenzen", label:"Münzen", div3:true}
     ],
     tiebreak:["blau"], instant:true,
+    brief:{
+      art:"duel",
+      setup:[
+        "Wunder im Draft verteilen, jeder bekommt <b>4</b>.",
+        "Jeder nimmt <b>7 Münzen</b>, die Konfliktfigur steht in der Mitte der Militärleiste.",
+        "<b>5 Fortschrittsplättchen</b> offen auslegen, der Rest kommt zurück in die Schachtel.",
+        "Aus jedem Zeitalter 3 Karten verdeckt aussortieren, dann die Auslage des 1. Zeitalters aufbauen."
+      ],
+      turn:[
+        {tag:"Immer", text:"Du nimmst eine <b>verfügbare</b> Karte aus der Auslage, also eine, die von keiner anderen überdeckt wird."},
+        {tag:"Damit", text:"<b>Bauen</b> und die Kosten zahlen, <b>abwerfen</b> für 2 Münzen plus 1 je eigenem gelben Gebäude, oder verdeckt unter ein eigenes <b>Wunder</b> schieben und dessen Kosten zahlen."}
+      ],
+      extra:[
+        {h:"Punkte", items:[
+          "Siegpunkte aus blauen Gebäuden, grünen und gelben Karten, Gilden, Wundern, Fortschritten und der Militärleiste.",
+          "Münzen: <b>1 Punkt je 3 Münzen</b>, abgerundet.",
+          "Bei Gleichstand gewinnt, wer mehr Punkte aus <b>blauen Gebäuden</b> hat."
+        ]},
+        {h:"Sofortsieg", items:[
+          "<b>Militärisch:</b> die Konfliktfigur erreicht die Hauptstadt des Gegners.",
+          "<b>Wissenschaftlich:</b> 6 verschiedene Forschungssymbole in der eigenen Stadt."
+        ]}
+      ],
+      note:"Eigene Rohstoffe sind gratis und werden nicht verbraucht. Fehlende kosten 2 Münzen plus die Menge, die der Gegner von diesem Rohstoff produziert. Nach dem Nehmen werden frei gewordene Karten aufgedeckt."
+    },
     rules:"Alle Kategorien werden addiert, Münzen zählen 1 Punkt je 3 Münzen abgerundet. Bei Gleichstand entscheiden die Punkte aus blauen Gebäuden. Militärischer und wissenschaftlicher Sieg beenden die Partie sofort."
   },
   targi:{
@@ -401,20 +535,129 @@ const GAMES = {
       {k:"waren", label:"Waren, nur Gleichstand", noscore:true}
     ],
     tiebreak:["gold","waren"],
+    brief:{
+      art:"targi",
+      setup:[
+        "Die <b>16 Randkarten</b> der Reihe nach 1 bis 16 als Ring auslegen. Sie bleiben das ganze Spiel liegen.",
+        "<b>9 Karten</b> ins Innere, abwechselnd Waren und Stamm, als 3 mal 3.",
+        "Der <b>Räuber</b> startet neben Karte 1.",
+        "Jeder bekommt 3 Targis, 2 Stammesmarker, je 2 Datteln, Salz und Pfeffer, 1 Gold und 4 Siegpunkte."
+      ],
+      turn:[
+        "<b>Räuber</b> ein Feld im Uhrzeigersinn weiterrücken.",
+        "<b>Targis setzen</b>, abwechselnd einen nach dem anderen, jeder drei.",
+        "<b>Stammesmarker</b> auf die Kreuzungspunkte der eigenen Targis legen.",
+        "<b>Aktionen ausführen</b>, der Startspieler komplett zuerst, Reihenfolge wählt jeder selbst."
+      ],
+      extra:[
+        {h:"Punkte", items:[
+          "Siegpunktplättchen, Silberkreuze auf den Stammeskarten und Zusatzpunkte aus Kartentexten.",
+          "Volle Reihe aus 4 Karten: <b>4 Punkte</b> bei vier gleichen Symbolen, <b>2 Punkte</b> bei vier verschiedenen.",
+          "Unvollständige Reihen und Reihen mit doppelten Symbolen bringen nichts.",
+          "Waren und Gold geben <b>keine</b> Punkte, sie entscheiden nur den Gleichstand, erst Gold, dann Waren."
+        ]},
+        {h:"Spielende", items:[
+          "Der Räuber erreicht die <b>vierte Raubzug-Ecke</b>, oder",
+          "jemand legt seine <b>zwölfte Stammeskarte</b> aus, dann endet die laufende Runde noch."
+        ]}
+      ],
+      note:"Gesperrt sind die Räuberkarte, die vier Ecken, bereits besetzte Karten und die Karte direkt gegenüber einem gegnerischen Targi. Am Rundenende höchstens 10 Waren und 3 Gold, auf der Hand höchstens eine Stammeskarte."
+    },
     rules:"Gezählt werden die Siegpunktplättchen, die Silberkreuze auf den Stammeskarten und Zusatzpunkte aus Kartentexten. Jede vollständige Reihe aus vier Karten bringt 4 Punkte bei vier gleichen Symbolen und 2 Punkte bei vier verschiedenen; unvollständige Reihen und Reihen mit doppelten Symbolen zählen nicht. Waren und Gold geben keine Siegpunkte, bei Gleichstand entscheidet zuerst das Gold, dann die Warenmenge."
   },
   patchwork:{
     name:"Patchwork", accent:"#4FD1A1", pip:"PW", mode:"formula", min:2, max:2,
     sub:"Knöpfe minus Lücken", dir:"high",
+    brief:{
+      art:"patchwork",
+      setup:[
+        "Die 33 Flicken im Kreis um den Zeitplan auslegen.",
+        "Die <b>Neutralfigur</b> zwischen die kleinsten Flicken stellen.",
+        "Jeder nimmt eine Decke, einen Zeitstein aufs Startfeld und <b>5 Knöpfe</b>.",
+        "Wer zuletzt eine Nadel in der Hand hatte, beginnt."
+      ],
+      turn:[
+        {tag:"Wer dran ist", text:"Nicht abwechselnd. Am Zug ist immer, wessen Zeitstein <b>weiter hinten</b> steht. Du kannst also mehrmals hintereinander dran sein."},
+        {tag:"Entweder", text:"<b>Flicken kaufen.</b> Einen der <b>nächsten drei</b> Flicken im Uhrzeigersinn hinter der Figur nehmen, Knöpfe zahlen, aufnähen, Zeitstein um den Zeitwert vorrücken."},
+        {tag:"Oder", text:"<b>Vorrücken.</b> Bis genau ein Feld vor den Gegner ziehen und für <b>jedes Feld einen Knopf</b> kassieren."}
+      ],
+      extra:[
+        {h:"Punkte", items:[
+          "Am Ende: deine <b>Knöpfe</b> zählen.",
+          "<b>Minus 2</b> für jedes leere Feld auf der Decke.",
+          "<b>Plus 7</b>, wenn du das Sonderplättchen hast.",
+          "Bei Gleichstand gewinnt, wer zuerst auf dem Zielfeld war."
+        ]},
+        {h:"Auf der Zeitleiste", items:[
+          "<b>Knopfsymbol</b> überquert: du bekommst so viele Knöpfe, wie auf deinen Flicken abgebildet sind.",
+          "<b>Spezialflicken</b> überquert: du nimmst ihn sofort und legst ihn auf deine Decke. Er füllt genau ein Feld.",
+          "Wer zuerst eine volle Fläche von <b>7 mal 7</b> hat, bekommt das Sonderplättchen."
+        ]}
+      ],
+      note:"Flicken dürfen gedreht und gewendet werden und müssen nicht an andere angrenzen. Das Spiel endet, sobald beide Zeitsteine am Ziel sind, überzählige Schritte verfallen."
+    },
     keypad:{layout:"digits"},
     rules:"Endpunkte = Knöpfe minus 2 je leerem Feld, plus 7 für das Bonusplättchen. Höchste Summe gewinnt, bei Gleichstand gewinnt, wer zuerst auf dem Zielfeld war."
   },
   monopolydeal:{
     name:"Monopoly Deal", accent:"#35C46F", pip:"MD", mode:"winner", min:2, max:5, bestOf:true,
+    brief:{
+      setup:[
+        "Mischen, jeder bekommt <b>5 Karten</b> auf die Hand.",
+        "Der Rest kommt verdeckt als Nachziehstapel in die Mitte."
+      ],
+      turn:[
+        "<b>2 Karten ziehen.</b> Hast du keine Handkarten mehr, zieh stattdessen 5.",
+        "<b>Bis zu 3 Karten spielen</b>, in beliebiger Kombination. Du darfst auch gar nichts spielen.",
+        "<b>Abwerfen</b>, wenn du am Ende mehr als 7 Karten auf der Hand hast."
+      ],
+      extra:[
+        {h:"Wohin eine Karte kann", items:[
+          "<b>Bank:</b> Geldkarten oder Aktionskarten quer vor dich legen. In der Bank ist eine Aktionskarte nur noch Geld.",
+          "<b>Grundstück:</b> offen vor dir auslegen, um Farbsätze zu bauen.",
+          "<b>Aktion:</b> ausspielen und den Text ausführen, danach auf den Ablagestapel."
+        ]},
+        {h:"Sieg und Zahlen", items:[
+          "Wer <b>3 vollständige Sätze</b> in verschiedenen Farben hat, gewinnt.",
+          "Bezahlt wird nur aus dem, was <b>vor dir liegt</b>, Bank oder Grundstücke. Du wählst, womit.",
+          "Es gibt <b>kein Wechselgeld</b>. Wer nichts vor sich liegen hat, zahlt nichts.",
+          "Eigene Grundstücke darfst du nie in die Bank schieben."
+        ]}
+      ],
+      note:"Umsortieren darfst du deine Grundstücke nur im eigenen Zug. Wird dein dritter Satz im fremden Zug voll, musst du bis zu deinem Zug warten."
+    },
     sub:"Nur Sieger", rules:"Kein Punktesystem hinterlegt, es wird nur festgehalten, wer gewonnen hat. Auf Wunsch als Best of 3 oder Best of 5: die Partie zählt dann als ein Sieg für die Person, die zuerst die Mehrheit der Einzelspiele holt."
   },
   kittens:{
     name:"Exploding Kittens", accent:"#FF5FA2", pip:"EK", mode:"winner", min:2, max:5, bestOf:true,
+    brief:{
+      setup:[
+        "Alle <b>Explodierenden Kätzchen</b> und <b>Entschärfungen</b> aus dem Stapel nehmen, den Rest mischen.",
+        "Jedem <b>7 Karten</b> geben, dazu <b>1 Entschärfung</b>, also 8 Karten auf der Hand.",
+        "Übrige Entschärfungen zurück in den Stapel.",
+        "<b>Spielerzahl minus eins</b> Kätzchen zurück in den Stapel, der Rest in die Schachtel. Gut mischen."
+      ],
+      turn:[
+        "<b>Karten spielen</b>, beliebig viele oder gar keine, Anweisung jeweils sofort ausführen.",
+        "<b>Eine Karte ziehen.</b> Damit endet dein Zug, immer."
+      ],
+      extra:[
+        {h:"Sieg", items:[
+          "Keine Punkte. Es gewinnt, wer als <b>Letzter übrig</b> ist.",
+          "Ziehst du ein Kätzchen, rettet dich eine <b>Entschärfung</b>. Danach steckst du das Kätzchen <b>heimlich</b> an eine beliebige Stelle im Stapel zurück.",
+          "Ohne Entschärfung bist du raus, deine Handkarten kommen auf den Ablagestapel."
+        ]},
+        {h:"Karten kurz", items:[
+          "<b>Nö:</b> hebt eine fremde Aktion auf, geht auch außerhalb deines Zuges. Zwei Nö heben sich auf.",
+          "<b>Blick in die Zukunft:</b> die obersten drei Karten ansehen, Reihenfolge bleibt.",
+          "<b>Angriff:</b> dein Zug endet ohne Ziehen, der Nächste muss zwei Züge machen.",
+          "<b>Hops:</b> Zug beenden, ohne zu ziehen.",
+          "<b>Mischen:</b> der Stapel wird neu gemischt.",
+          "<b>Zwei gleiche Katzenkarten:</b> du ziehst einem Mitspieler blind eine Karte."
+        ]}
+      ],
+      note:"Zu zweit gilt eine abweichende Vorbereitung. Prüf im Zweifel die Anleitung in deiner Schachtel, die Angaben zur Handkartenzahl unterscheiden sich zwischen den Ausgaben."
+    },
     sub:"Nur Sieger", rules:"Kein Punktesystem hinterlegt, es wird nur festgehalten, wer gewonnen hat. Auf Wunsch als Best of 3 oder Best of 5: die Partie zählt dann als ein Sieg für die Person, die zuerst die Mehrheit der Einzelspiele holt."
   }
 };
@@ -790,6 +1033,10 @@ function render(){
   else if(view==="players"){ setAccent("#8A93A0"); title.textContent="Spieler"; html=viewPlayers(); }
   else if(view==="custom"){ setAccent(draftTpl.accent); title.textContent="Eigenes Spiel"; html=viewCustom(); }
   else if(view==="data"){ setAccent("#8A93A0"); title.textContent="Daten"; html=viewData(); }
+  const rk = view==="setup" ? setup.game : (view==="play" ? m.game : null);
+  const rb = document.getElementById("trules");
+  rb.hidden = !(rk && def(rk).brief);
+  rb.setAttribute("data-game", rk||"");
   app.innerHTML = html;
   bar.innerHTML = barhtml ? '<div class="actionbar">'+barhtml+'</div>' : "";
   document.getElementById("tdot").style.background = "var(--accent)";
@@ -965,7 +1212,9 @@ function ruleBox(g){
   return '<details class="rules"><summary>Regelannahme</summary><div class="body">'+esc(g.rules)+'</div></details>';
 }
 function playFoot(m,g,extra){
-  return ruleBox(g)+'<div class="footlinks"><button data-act="order">Reihenfolge ändern</button>'+(extra||'')+'<button class="quit" data-act="cancel">Partie verwerfen</button></div>';
+  return ruleBox(g)+'<div class="footlinks">'+
+    '<button data-act="order">Reihenfolge ändern</button>'+(extra||'')+
+    '<button class="quit" data-act="cancel">Partie verwerfen</button></div>';
 }
 function roundsView(m,g){
   let h = scoreTable(m,g,(r,id)=>{
@@ -1416,6 +1665,136 @@ function exportData(){
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 
+/* ============ Kurzregeln ============ */
+function qTile(x,y,shape,col,size){
+  const s=size||34, c=x+s/2, mid=y+s/2, r=s*0.30;
+  let inner="";
+  if(shape==="circle") inner='<circle cx="'+c+'" cy="'+mid+'" r="'+r+'" fill="'+col+'"/>';
+  else if(shape==="square") inner='<rect x="'+(c-r)+'" y="'+(mid-r)+'" width="'+(2*r)+'" height="'+(2*r)+'" rx="1.5" fill="'+col+'"/>';
+  else if(shape==="diamond") inner='<path d="M'+c+' '+(mid-r)+' L'+(c+r)+' '+mid+' L'+c+' '+(mid+r)+' L'+(c-r)+' '+mid+' Z" fill="'+col+'"/>';
+  else if(shape==="star"){
+    let pts=[];
+    for(let i=0;i<8;i++){
+      const a=Math.PI*i/4-Math.PI/2, rr=(i%2===0)?r:r*0.42;
+      pts.push((c+rr*Math.cos(a)).toFixed(1)+","+(mid+rr*Math.sin(a)).toFixed(1));
+    }
+    inner='<polygon points="'+pts.join(" ")+'" fill="'+col+'"/>';
+  }
+  else if(shape==="clover"){
+    const q=r*0.52;
+    inner='<g fill="'+col+'">'+
+      '<circle cx="'+c+'" cy="'+(mid-q)+'" r="'+q+'"/><circle cx="'+c+'" cy="'+(mid+q)+'" r="'+q+'"/>'+
+      '<circle cx="'+(c-q)+'" cy="'+mid+'" r="'+q+'"/><circle cx="'+(c+q)+'" cy="'+mid+'" r="'+q+'"/></g>';
+  }
+  return '<g><rect x="'+x+'" y="'+y+'" width="'+s+'" height="'+s+'" rx="5" fill="#15171B" stroke="#2F353E"/>'+inner+'</g>';
+}
+function qRow(tiles, y, label, bad){
+  const s=34, gap=5;
+  let g='';
+  tiles.forEach((t,i)=> g+=qTile(i*(s+gap), y, t[0], t[1], s));
+  const w=tiles.length*(s+gap)-gap;
+  if(bad) g+='<line x1="-4" y1="'+(y+s/2)+'" x2="'+(w+4)+'" y2="'+(y+s/2)+'" stroke="#FF6B5E" stroke-width="2.5" stroke-linecap="round"/>';
+  g+='<text x="'+(w+14)+'" y="'+(y+s/2+4.5)+'" font-size="11.5" fill="'+(bad?"#FF9B92":"#949CA6")+'" font-family="-apple-system,sans-serif">'+label+'</text>';
+  return g;
+}
+function briefArt(kind){
+  if(kind==="qwirkle"){
+    const R="#E24B4A", B="#378ADD", G="#22C07A", Y="#EFB02A", P="#A97BFF";
+    let g=qRow([["circle",R],["square",R],["star",R]], 0, "gleiche Farbe, andere Form");
+    g+=qRow([["diamond",B],["diamond",G],["diamond",Y]], 47, "gleiche Form, andere Farbe");
+    g+=qRow([["clover",P],["clover",P]], 94, "nie zweimal dasselbe", true);
+    return '<div class="art"><svg viewBox="-6 -6 320 140" role="img" aria-label="Anlegeregeln bei Qwirkle">'+g+'</svg></div>';
+  }
+  if(kind==="duel"){
+    const rows=[2,3,4,5,6], w=40, h=26, ov=9, cx=160;
+    let g='';
+    rows.forEach((n,r)=>{
+      const y=r*(h-ov), x0=cx-(n*(w+3)-3)/2, open=(r%2===0);
+      for(let i=0;i<n;i++){
+        const x=x0+i*(w+3);
+        const last=(r===rows.length-1);
+        g+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" fill="'+(open?"#232830":"#191C22")+
+           '" stroke="'+(last?"#E8A93A":"#2F353E")+'" stroke-width="'+(last?2:1)+'"'+(open?"":' stroke-dasharray="3 2"')+'/>';
+        if(!open) g+='<text x="'+(x+w/2)+'" y="'+(y+h/2+4)+'" font-size="11" fill="#5F6670" text-anchor="middle" font-family="-apple-system,sans-serif">?</text>';
+      }
+    });
+    const ly=(rows.length-1)*(h-ov)+h+17;
+    g+='<text x="'+cx+'" y="'+ly+'" font-size="11.5" fill="#E8A93A" text-anchor="middle" font-family="-apple-system,sans-serif">nur die untere Reihe ist verfügbar</text>';
+    g+='<text x="'+cx+'" y="'+(ly+16)+'" font-size="11.5" fill="#949CA6" text-anchor="middle" font-family="-apple-system,sans-serif">verdeckte Karten drehen sich um, sobald sie frei werden</text>';
+    return '<div class="art"><svg viewBox="-4 -4 328 '+(ly+26)+'" role="img" aria-label="Kartenauslage bei 7 Wonders Duel">'+g+'</svg></div>';
+  }
+  if(kind==="patchwork"){
+    const x0=14, x1=292, y=34, n=14;
+    let g='<line x1="'+x0+'" y1="'+y+'" x2="'+x1+'" y2="'+y+'" stroke="#2F353E" stroke-width="2.5" stroke-linecap="round"/>';
+    for(let i=0;i<=n;i++){
+      const x=x0+i*(x1-x0)/n;
+      g+='<circle cx="'+x+'" cy="'+y+'" r="2" fill="#2F353E"/>';
+    }
+    const pA=x0+4*(x1-x0)/n, pB=x0+9*(x1-x0)/n;
+    g+='<circle cx="'+pA+'" cy="'+y+'" r="9" fill="#4FD1A1" stroke="#101215" stroke-width="2"/>';
+    g+='<circle cx="'+pB+'" cy="'+y+'" r="9" fill="#5F6670" stroke="#101215" stroke-width="2"/>';
+    g+='<text x="'+pA+'" y="'+(y-16)+'" font-size="11.5" fill="#4FD1A1" text-anchor="middle" font-family="-apple-system,sans-serif">du</text>';
+    g+='<text x="'+pB+'" y="'+(y-16)+'" font-size="11.5" fill="#949CA6" text-anchor="middle" font-family="-apple-system,sans-serif">Gegner</text>';
+    g+='<path d="M'+(pA)+' '+(y+17)+' L'+(pA)+' '+(y+26)+'" stroke="#4FD1A1" stroke-width="1.5"/>';
+    g+='<text x="'+((x0+x1)/2)+'" y="'+(y+40)+'" font-size="12" fill="#F3F1EC" text-anchor="middle" font-family="-apple-system,sans-serif">wer hinten steht, ist dran</text>';
+    g+='<text x="'+((x0+x1)/2)+'" y="'+(y+58)+'" font-size="11.5" fill="#949CA6" text-anchor="middle" font-family="-apple-system,sans-serif">und bleibt dran, bis er den anderen überholt</text>';
+    g+='<text x="'+x1+'" y="'+(y+5)+'" font-size="11" fill="#5F6670" text-anchor="end" font-family="-apple-system,sans-serif"></text>';
+    return '<div class="art"><svg viewBox="0 0 306 '+(y+70)+'" role="img" aria-label="Zeitleiste bei Patchwork">'+g+'</svg></div>';
+  }
+  if(kind==="targi"){
+    const c=46, g0=4, ox=48, oy=6;
+    let g='';
+    for(let r=0;r<5;r++) for(let col=0;col<5;col++){
+      const edge=(r===0||r===4||col===0||col===4);
+      const corner=(r===0||r===4)&&(col===0||col===4);
+      const x=ox+col*(c+g0), y=oy+r*(c+g0);
+      let fill="#232830", stroke="#2F353E";
+      if(corner){ fill="#191C22"; stroke="#3A414B"; }
+      if(!edge){ fill="#1C2026"; }
+      g+='<rect x="'+x+'" y="'+y+'" width="'+c+'" height="'+c+'" rx="4" fill="'+fill+'" stroke="'+stroke+'"/>';
+      if(corner) g+='<text x="'+(x+c/2)+'" y="'+(y+c/2+4)+'" font-size="11" fill="#5F6670" text-anchor="middle" font-family="-apple-system,sans-serif">×</text>';
+    }
+    const colT=2, rowL=3;
+    const xT=ox+colT*(c+g0)+c/2, yT=oy+c/2;
+    const yL=oy+rowL*(c+g0)+c/2, xL=ox+c/2;
+    const xEnd=ox+4*(c+g0)+c/2, yEnd=oy+4*(c+g0)+c/2;
+    g+='<line x1="'+xT+'" y1="'+yT+'" x2="'+xT+'" y2="'+yEnd+'" stroke="#D8762E" stroke-width="2" stroke-dasharray="5 4"/>';
+    g+='<line x1="'+xL+'" y1="'+yL+'" x2="'+xEnd+'" y2="'+yL+'" stroke="#D8762E" stroke-width="2" stroke-dasharray="5 4"/>';
+    g+='<circle cx="'+xT+'" cy="'+yT+'" r="12" fill="#D8762E"/>';
+    g+='<circle cx="'+xL+'" cy="'+yL+'" r="12" fill="#D8762E"/>';
+    g+='<circle cx="'+xT+'" cy="'+yL+'" r="13" fill="none" stroke="#4FD1A1" stroke-width="2.5"/>';
+    g+='<circle cx="'+xT+'" cy="'+yL+'" r="5" fill="#4FD1A1"/>';
+    const by=oy+5*(c+g0)+14;
+    g+='<text x="'+(ox+2.5*(c+g0))+'" y="'+by+'" font-size="11.5" fill="#4FD1A1" text-anchor="middle" font-family="-apple-system,sans-serif">Kreuzungspunkt: hier kommt dein Marker hin</text>';
+    g+='<text x="'+(ox+2.5*(c+g0))+'" y="'+(by+16)+'" font-size="11.5" fill="#949CA6" text-anchor="middle" font-family="-apple-system,sans-serif">× sind die Ecken, dort darf kein Targi stehen</text>';
+    return '<div class="art"><svg viewBox="0 0 296 '+(by+26)+'" role="img" aria-label="Kreuzungspunkte bei Targi">'+g+'</svg></div>';
+  }
+  return "";
+}
+function briefList(items, numbered){
+  let h='<ul>';
+  items.forEach((t,i)=> h+='<li><span class="bk">'+(numbered?(i+1):"\u00b7")+'</span><span>'+t+'</span></li>');
+  return h+'</ul>';
+}
+function openBrief(key){
+  const g=def(key), b=g.brief;
+  if(!b) return;
+  let h='<h3>'+esc(g.name)+' in Kürze</h3><div class="sub">Gedächtnisstütze, kein vollständiges Regelwerk.</div><div class="brief">';
+  h+='<h4>Aufbau</h4>'+briefList(b.setup, true);
+  h+='<h4>Dein Zug</h4>';
+  if(b.turn.length && b.turn[0].tag!==undefined)
+    b.turn.forEach(t=> h+='<div class="either"><span class="tag">'+esc(t.tag)+'</span>'+t.text+'</div>');
+  else h+=briefList(b.turn, true);
+  h+=briefArt(b.art);
+  (b.extra||[]).forEach(sec=>{ h+='<h4>'+esc(sec.h)+'</h4>'+briefList(sec.items, false); });
+  if(b.note) h+='<div class="note">'+b.note+'</div>';
+  h+='</div><div class="btnrow"><button class="btn accent wide" data-act="closebrief">Schließen</button></div>';
+  const root=document.getElementById("sheetroot");
+  root.innerHTML='<div class="sheetbg" id="sheetbg"><div class="sheet">'+h+'</div></div>';
+  const bg=root.querySelector("#sheetbg");
+  if(bg) bg.addEventListener("click", e=>{ if(e.target.id==="sheetbg") root.innerHTML=""; });
+}
+
 /* ============ Reihenfolge ============ */
 function openOrder(m){
   const isW = m.mode==="wizard";
@@ -1533,6 +1912,8 @@ document.addEventListener("click", e=>{
   else if(act==="undogame"){ if(m.games&&m.games.length){ m.games.pop(); save(); render(); } }
   else if(act==="setbestof"){ setup.bestOf=toInt(b.getAttribute("data-n")); render(); }
   else if(act==="toggletable"){ tableOpen=!tableOpen; render(); }
+  else if(act==="brief"){ openBrief(b.getAttribute("data-game")); }
+  else if(act==="closebrief"){ document.getElementById("sheetroot").innerHTML=""; }
   else if(act==="order"){ openOrder(m); }
   else if(act==="closeorder"){ document.getElementById("sheetroot").innerHTML=""; render(); }
   else if(act==="ordmove"){
