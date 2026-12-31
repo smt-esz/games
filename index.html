@@ -167,6 +167,7 @@ details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:
 
 /* Reihenfolge */
 .ordrow{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.endpick{width:100%;text-align:left;min-height:50px}
 .ordrow .n{font-family:var(--mono);font-size:13px;color:var(--muted);min-width:18px}
 .ordrow .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ordrow .mv{width:38px;height:34px;border-radius:9px;background:var(--surface);font-size:15px}
@@ -275,7 +276,7 @@ input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.7.2";
+const APP_VERSION = "2.8.0";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -477,7 +478,7 @@ const GAMES = {
   },
   qwirkle:{
     name:"Qwirkle", accent:"#22C07A", pip:"Q", mode:"tally", min:2, max:4,
-    sub:"Laufende Punkte", dir:"high",
+    sub:"Laufende Punkte", dir:"high", endBonus:6,
     keypad:{layout:"digits", sum:true, quick:[{label:"Qwirkle +6", v:6}]},
     brief:{
       art:"qwirkle",
@@ -1162,7 +1163,7 @@ function finishMatch(m,opts){
     playerIds:m.playerIds.slice(),names:m.names,
     totals:(m.mode==="winner")?{}:totalsFor(m),
     winnerIds:opts.winnerIds||leadersOf(m),
-    rounds:m.rounds,tally:m.tally,cats:m.cats,formula:m.formula,games:m.games||[],special:opts.special||null};
+    rounds:m.rounds,tally:m.tally,cats:m.cats,formula:m.formula,games:m.games||[],finisher:m.finisher||null,special:opts.special||null};
   DB.matches.push(rec); DB.current=null; save(); resultFrom="home"; go("result",rec.id);
 }
 
@@ -1214,7 +1215,7 @@ function matchDetail(r,g){
     const t=r.tally||{}, n=Math.max(0,...ids.map(id=>(t[id]||[]).length));
     if(!n) return "";
     const rows=[];
-    for(let i=0;i<n;i++) rows.push({label:String(i+1), cells:ids.map(id=>({v:(t[id]||[])[i]}))});
+    for(let i=0;i<n;i++) rows.push({label:String(i+1), cells:ids.map(id=>({v:(t[id]||[])[i], mark:(r.finisher===id&&i===t[id].length-1)?"Ende":""}))});
     return '<h2>Alle Einträge</h2>'+detailTable(ids,"Nr.",rows,r.totals);
   }
   if(r.mode==="categories"&&g.cats){
@@ -1554,6 +1555,22 @@ function maybeEnd(m){
 function tallyRound(m){
   return Math.max(0, ...m.playerIds.map(id=>(m.tally[id]||[]).length)) + 1;
 }
+function addTally(m, v){
+  m.playerIds.forEach(id=>{ if(v[id]){ m.tally[id]=m.tally[id]||[]; m.tally[id].push(v[id]); } });
+  save();
+}
+function askFinish(m){
+  const b=def(m.game).endBonus;
+  if(!b){ if(confirm("Partie auswerten und speichern?")) finishMatch(m); return; }
+  const t=totalsFor(m);
+  let h='<h3>Wer hat zuerst alle Steine abgelegt?</h3><div class="sub">Dafür gibt es '+b+' Punkte extra. Trag den letzten Zug vorher ein, danach wird die Partie gespeichert.</div>';
+  m.playerIds.forEach(id=> h+='<button class="ordrow endpick" data-act="endbonus" data-id="'+id+'"><span class="nm">'+esc(playerName(id))+'</span><span class="num">'+t[id]+' → '+(t[id]+b)+'</span></button>');
+  h+='<button class="ordrow endpick" data-act="endbonus" data-id=""><span class="nm">Niemand, ohne Bonus beenden</span></button>';
+  h+='<div class="btnrow"><button class="btn outline" data-act="closebrief">Weiterspielen</button></div>';
+  const root=document.getElementById("sheetroot");
+  root.innerHTML='<div class="sheetbg" id="sheetbg"><div class="sheet">'+h+'</div></div>';
+  root.querySelector("#sheetbg").addEventListener("click", e=>{ if(e.target.id==="sheetbg") root.innerHTML=""; });
+}
 function openTally(m, startId){
   const ids = m.playerIds.slice();
   const startIdx = Math.max(0, ids.indexOf(startId));
@@ -1566,13 +1583,13 @@ function openTally(m, startId){
     actions:[
       {label:"Schließen", kind:"outline", on:()=>{ Pad.close(); render(); }},
       {label:"Partie beenden", kind:"accent", on:()=>{
-        Pad.close();
-        if(confirm("Partie auswerten und speichern?")) finishMatch(m); else render();
+        // Was gerade getippt ist, gehört noch dazu, meist ist es der letzte Zug
+        const v=Pad.values();
+        Pad.close(); addTally(m,v); render(); askFinish(m);
       }}
     ],
     onDone:(v)=>{
-      ids.forEach(id=>{ if(v[id]!==0){ m.tally[id]=m.tally[id]||[]; m.tally[id].push(v[id]); } });
-      save();
+      addTally(m,v);
       Pad.cfg.title = "Runde "+tallyRound(m);
       Pad.cfg.sub = "Zwischenstand: "+ids.map(id=>esc(playerName(id))+" "+(m.tally[id]||[]).reduce((a,b)=>a+b,0)).join(" · ");
     }
@@ -2011,7 +2028,13 @@ document.addEventListener("click", e=>{
     const n=m.playerIds.length, nr=Math.min(m.rounds.length+1,m.maxRounds), idx=m.playerIds.indexOf(id);
     if(idx>=0){ m.opts.dealerOffset=((idx-(nr-1))%n+n)%n; save(); openOrder(m); }
   }
-  else if(act==="finish"){ if(confirm("Partie auswerten und speichern?")) finishMatch(m); }
+  else if(act==="finish") askFinish(m);
+  else if(act==="endbonus"){
+    if(!m) return;
+    document.getElementById("sheetroot").innerHTML="";
+    if(id){ addTally(m,{[id]:def(m.game).endBonus}); m.finisher=id; }
+    finishMatch(m);
+  }
   else if(act==="cancel"){ if(confirm("Partie verwerfen? Die Eingaben sind dann weg.")){ DB.current=null; save(); go("home"); } }
   else if(act==="stattab"){ statTab=b.getAttribute("data-tab"); render(); }
   else if(act==="delmatch"){ if(confirm("Partie löschen?")){ DB.matches=DB.matches.filter(x=>x.id!==id); save(); render(); } }
