@@ -111,7 +111,8 @@ table.score th{font-family:var(--sans);font-size:11.5px;letter-spacing:.06em;tex
 table.score th:first-child,table.score td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);font-family:var(--sans);font-size:12.5px;color:var(--muted);z-index:1}
 table.score tbody tr:last-child td{border-bottom:none}
 table.score tfoot td{font-size:21px;font-weight:750;border-top:1px solid var(--line);border-bottom:none;padding:12px 11px}
-table.score tfoot td:first-child{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+table.score.detail tfoot td{font-size:17px}
+table.score tfoot td:first-child,table.score.detail tfoot td:first-child{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
 td.lead{color:var(--accent)}
 td.neg{color:var(--danger)}
 sup.mark{font-size:9.5px;color:var(--danger);margin-left:1px}
@@ -264,7 +265,7 @@ input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.6.1";
+const APP_VERSION = "2.7.0";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -1015,14 +1016,14 @@ const Pad = {
 
 /* ============ Zustand und Router ============ */
 let view="home", viewArg=null, statTab="all";
-let setup={game:null, sel:[]};
+let setup={game:null, sel:[]}, resultFrom="home";
 function go(v,a){ if(v!=="play") tableOpen=false; view=v; viewArg=a||null; window.scrollTo(0,0); render(); }
 
 function render(){
   const app=document.getElementById("app"), bar=document.getElementById("bar");
   const back=document.getElementById("tback"), title=document.getElementById("ttitle");
   back.hidden = (view==="home");
-  back.onclick = ()=>go("home");
+  back.onclick = ()=>go(view==="result" ? resultFrom : "home");
   let html="", barhtml="";
   const m = DB.current;
   if(view==="home"){ setAccent("#3FA9E0"); title.textContent="Punkteblock"; html=viewHome(); }
@@ -1140,8 +1141,8 @@ function finishMatch(m,opts){
     playerIds:m.playerIds.slice(),names:m.names,
     totals:(m.mode==="winner")?{}:totalsFor(m),
     winnerIds:opts.winnerIds||leadersOf(m),
-    rounds:m.rounds,tally:m.tally,cats:m.cats,formula:m.formula,special:opts.special||null};
-  DB.matches.push(rec); DB.current=null; save(); go("result",rec.id);
+    rounds:m.rounds,tally:m.tally,cats:m.cats,formula:m.formula,games:m.games||[],special:opts.special||null};
+  DB.matches.push(rec); DB.current=null; save(); resultFrom="home"; go("result",rec.id);
 }
 
 /* ============ Ergebnis ============ */
@@ -1157,8 +1158,62 @@ function viewResult(r){
     order.forEach((id,i)=> h+='<tr><td>'+(i+1)+'. '+esc(playerName(id))+'</td><td class="'+(r.winnerIds.includes(id)?"lead":"")+'">'+r.totals[id]+'</td></tr>');
     h+='</tbody></table></div>';
   }
+  h+=matchDetail(r,g);
   h+='<div class="tiny" style="margin-top:12px">'+fmtDate(r.date)+'</div>';
   return h;
+}
+/* Verlauf einer gespeicherten Partie, nur zum Ansehen */
+function detailTable(ids, first, rows, foot){
+  let h='<div class="tablewrap"><table class="score detail"><thead><tr><th>'+esc(first)+'</th>';
+  ids.forEach(id=> h+='<th>'+esc(shortName(playerName(id)))+'</th>');
+  h+='</tr></thead><tbody>';
+  rows.forEach(row=> h+='<tr><td>'+esc(row.label)+'</td>'+row.cells.map(c=>
+    '<td class="'+(c.v<0?"neg":"")+'"'+(row.muted?' style="color:var(--muted)"':'')+'>'+(c.v===undefined||c.v===null||c.v===""?"–":esc(c.v))+(c.mark?'<sup class="mark"'+(c.soft?' style="color:var(--muted)"':'')+'>'+esc(c.mark)+'</sup>':'')+'</td>').join("")+'</tr>');
+  h+='</tbody>';
+  if(foot) h+='<tfoot><tr><td>Summe</td>'+ids.map(id=>'<td>'+esc(foot[id]===undefined?"–":foot[id])+'</td>').join("")+'</tr></tfoot>';
+  return h+'</table></div>';
+}
+function matchDetail(r,g){
+  const ids=r.playerIds;
+  if(r.mode==="rounds"||r.mode==="wizard"){
+    const rounds=r.rounds||[];
+    if(!rounds.length) return "";
+    const rows=rounds.map((rd,i)=>({label:"R"+(i+1), cells:ids.map(id=>{
+      const c={v:(rd.final||rd.raw||{})[id]};
+      if(r.mode==="wizard"){ if(rd.bids&&rd.tricks){ c.mark=rd.bids[id]+"/"+rd.tricks[id]; c.soft=true; } }
+      else if(rd.doubled===id) c.mark="×2";
+      else if(rd.entries&&rd.entries[id]&&rd.entries[id].bust) c.mark="Bust";
+      return c;
+    })}));
+    let h='<h2>Alle Runden</h2>'+detailTable(ids,"Runde",rows,r.totals);
+    if(r.mode==="wizard") h+='<div class="tiny" style="margin-top:9px">Kleine Zahl ist Ansage durch Stiche.</div>';
+    return h;
+  }
+  if(r.mode==="tally"){
+    const t=r.tally||{}, n=Math.max(0,...ids.map(id=>(t[id]||[]).length));
+    if(!n) return "";
+    const rows=[];
+    for(let i=0;i<n;i++) rows.push({label:String(i+1), cells:ids.map(id=>({v:(t[id]||[])[i]}))});
+    return '<h2>Alle Einträge</h2>'+detailTable(ids,"Nr.",rows,r.totals);
+  }
+  if(r.mode==="categories"&&g.cats){
+    const c=r.cats||{};
+    if(!ids.some(id=>Object.keys(c[id]||{}).length)) return "";
+    return '<h2>Wertung</h2>'+detailTable(ids,"Kategorie",g.cats.map(cat=>({
+      label:cat.label+(cat.div3?" ÷3":(cat.mult?" ×"+cat.mult:"")), muted:cat.noscore,
+      cells:ids.map(id=>({v:(c[id]||{})[cat.k]}))})),r.special?null:r.totals);
+  }
+  if(r.mode==="formula"){
+    const f=r.formula||{};
+    return '<h2>Wertung</h2>'+detailTable(ids,"",[
+      {label:"Knöpfe", cells:ids.map(id=>({v:(f[id]||{}).buttons||0}))},
+      {label:"Lücken, je -2", cells:ids.map(id=>({v:(f[id]||{}).empty||0}))},
+      {label:"Bonusplättchen", cells:ids.map(id=>({v:(f[id]||{}).bonus?7:0}))}],r.totals);
+  }
+  if(r.mode==="winner"&&(r.games||[]).length)
+    return '<h2>Einzelspiele</h2><div class="tablewrap"><table class="score detail"><tbody>'+
+      r.games.map((id,i)=>'<tr><td>Spiel '+(i+1)+'</td><td>'+esc(playerName(id))+'</td></tr>').join("")+'</tbody></table></div>';
+  return "";
 }
 function barResult(r){
   return '<button class="btn outline" data-act="nav" data-view="home">Übersicht</button><button class="btn accent" data-act="rematch" data-id="'+r.id+'">Nochmal</button>';
@@ -1880,7 +1935,7 @@ document.addEventListener("click", e=>{
   }
   else if(act==="nav") go(b.getAttribute("data-view"));
   else if(act==="resume") go("play");
-  else if(act==="openmatch") go("result",id);
+  else if(act==="openmatch"){ resultFrom = view==="stats" ? "stats" : "home"; go("result",id); }
   else if(act==="rematch"){
     const r=DB.matches.find(x=>x.id===id); if(!r) return;
     setup={game:r.game, sel:r.playerIds.filter(pid=>DB.players.some(p=>p.id===pid)),
