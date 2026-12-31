@@ -31,11 +31,10 @@
   --oben:calc(env(safe-area-inset-top, 0px) * 1.6);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:var(--bg)}
+html,body{margin:0;padding:0;background:var(--bg);overscroll-behavior-y:none}
 body{
   font-family:var(--sans);color:var(--text);font-size:16px;line-height:1.4;
   min-height:100vh; min-height:100dvh;
-  overscroll-behavior-y:contain;
   -webkit-text-size-adjust:100%;
   -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
 }
@@ -265,8 +264,9 @@ details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:
 .result .who{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:5px 0 3px}
 .result .pts{font-family:var(--mono);font-size:16px;color:var(--accent)}
 
-input[type=text]{width:100%;padding:12px 13px;border-radius:12px;background:var(--surface2);font-size:16px}
-input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+textarea{display:block;width:100%;border:1px solid var(--line);resize:vertical;font:inherit;color:inherit;line-height:1.45}
+input[type=text],textarea{width:100%;padding:12px 13px;border-radius:12px;background:var(--surface2);font-size:16px}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -276,12 +276,12 @@ input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.8.0";
+const APP_VERSION = "2.9.0";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
 let memoryOnly = false, updateReady = null;
-let DB = { v:2, players:[], matches:[], current:null, templates:[] };
+let DB = { v:2, players:[], matches:[], current:null, templates:[], notes:{}, lastExport:null, snooze:null };
 
 function migrate(d){
   d = d || {};
@@ -299,6 +299,9 @@ function migrate(d){
     if(!c.tally) c.tally = {};
   }
   d.templates = Array.isArray(d.templates) ? d.templates : [];
+  d.notes = (d.notes && typeof d.notes==="object") ? d.notes : {};
+  d.lastExport = d.lastExport || null;
+  d.snooze = d.snooze || null;
   d.matches.forEach(m=>{
     m.names = m.names || {};
     m.winnerIds = m.winnerIds || [];
@@ -1058,7 +1061,7 @@ function render(){
   else if(view==="data"){ setAccent("#8A93A0"); title.textContent="Daten"; html=viewData(); }
   const rk = view==="setup" ? setup.game : (view==="play" ? m.game : null);
   const rb = document.getElementById("trules");
-  rb.hidden = !(rk && def(rk).brief);
+  rb.hidden = !rk;
   rb.setAttribute("data-game", rk||"");
   app.innerHTML = html;
   bar.innerHTML = barhtml ? '<div class="actionbar">'+barhtml+'</div>' : "";
@@ -1078,6 +1081,8 @@ function viewHome(){
   let h="";
   if(updateReady) h += '<div class="banner"><span style="flex:1">Version '+esc(updateReady)+' liegt auf dem Server.</span><button class="btn accent" data-act="applyupdate">Laden</button></div>';
   if(memoryOnly) h += '<div class="warn">Dieser Browser speichert gerade nichts dauerhaft. Öffne die Datei über eine echte Adresse, nicht in einer Vorschau.</div>';
+  const due=backupDue();
+  if(due) h += '<div class="banner"><span style="flex:1">'+(due===1?"1 Partie ist":due+" Partien sind")+' nur auf diesem Gerät gespeichert.</span><button class="btn outline" data-act="snooze">Später</button><button class="btn accent" data-act="export">Sichern</button></div>';
   if(DB.current){
     const m=DB.current, g=def(m.game);
     h += '<h2>Läuft gerade</h2><button class="tile wide" data-act="resume"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="name">'+esc(g.name)+' fortsetzen</div><div class="sub">'+esc(m.playerIds.map(playerName).join(", "))+'</div></button>';
@@ -1146,12 +1151,17 @@ function addPlayer(inp){
   if(view==="setup" && setup.sel.length < def(setup.game).max) setup.sel.push(p.id);
   save(); render();
 }
+/* Einstellungen einer früheren Partie übernehmen, sonst Standard */
+function optsFrom(r, gk){
+  const o=(r&&r.opts)||{};
+  return {target:o.target===undefined?def(gk).target:o.target, bidRule:o.bidRule||"nomatch", bestOf:o.bestOf||1, doubling:o.doubling!==false};
+}
 function startMatch(){
   const g=def(setup.game), names={};
   setup.sel.forEach(id=>names[id]=playerName(id));
   const m={id:uid(),game:setup.game,mode:g.mode,date:new Date().toISOString(),
     playerIds:setup.sel.slice(),names,rounds:[],tally:{},cats:{},formula:{},pending:null,games:[],
-    opts:{doubling:true, target:(setup.target===undefined?g.target:setup.target),
+    opts:{doubling:setup.doubling!==false, target:(setup.target===undefined?g.target:setup.target),
           bidRule:setup.bidRule||"nomatch", bestOf:setup.bestOf||1, dealerOffset:0}};
   setup.sel.forEach(id=>{ m.tally[id]=[]; m.cats[id]={}; m.formula[id]={buttons:0,empty:0,bonus:false}; });
   if(g.mode==="wizard") m.maxRounds = wizardRounds(setup.sel.length);
@@ -1163,7 +1173,7 @@ function finishMatch(m,opts){
     playerIds:m.playerIds.slice(),names:m.names,
     totals:(m.mode==="winner")?{}:totalsFor(m),
     winnerIds:opts.winnerIds||leadersOf(m),
-    rounds:m.rounds,tally:m.tally,cats:m.cats,formula:m.formula,games:m.games||[],finisher:m.finisher||null,special:opts.special||null};
+    rounds:m.rounds,tally:m.tally,cats:m.cats,formula:m.formula,games:m.games||[],opts:Object.assign({},m.opts),finisher:m.finisher||null,special:opts.special||null};
   DB.matches.push(rec); DB.current=null; save(); resultFrom="home"; go("result",rec.id);
 }
 
@@ -1729,7 +1739,7 @@ function viewData(){
     }
   }
   let h='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">App</div><div class="tiny">Version '+APP_VERSION+'. Beim Start prüft die App, ob auf dem Server eine neuere Datei liegt.</div>'+d+'<div class="btnrow"><button class="btn outline" data-act="checkupdate">Jetzt prüfen</button>'+(updateReady?'<button class="btn accent" data-act="applyupdate">Version '+esc(updateReady)+' laden</button>':'')+'</div></div>';
-  h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">Sicherung</div><div class="tiny">'+DB.matches.length+' Partien, '+DB.players.length+' Spieler, gespeichert nur in diesem Browser.</div><div class="btnrow"><button class="btn outline" data-act="export">Exportieren</button><button class="btn outline" data-act="importclick">Importieren</button></div><input type="file" id="importfile" accept="application/json" hidden></div>';
+  h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">Sicherung</div><div class="tiny">'+DB.matches.length+' Partien, '+DB.players.length+' Spieler, gespeichert nur in diesem Browser.'+(DB.lastExport?' Zuletzt gesichert am '+fmtDate(DB.lastExport)+(unsaved().length?', seitdem '+unsaved().length+' neu':'')+'.':' Noch nie gesichert.')+'</div><div class="btnrow"><button class="btn outline" data-act="export">Exportieren</button><button class="btn outline" data-act="importclick">Importieren</button></div><input type="file" id="importfile" accept="application/json" hidden></div>';
   if((DB.templates||[]).length){
     h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:7px">Eigene Spiele</div>';
     DB.templates.forEach(t=> h+='<div class="row between" style="padding:6px 0"><span>'+esc(t.name)+'</span><button class="x" data-act="deltpl" data-id="'+t.id+'">×</button></div>');
@@ -1745,7 +1755,7 @@ function doImport(e){
     try{
       const d=JSON.parse(r.result);
       if(!Array.isArray(d.players)||!Array.isArray(d.matches)) throw new Error("Format passt nicht");
-      DB=migrate(d); save(); go("home");
+      DB=migrate(d); DB.lastExport=new Date().toISOString(); save(); go("home");
     }catch(err){ alert("Datei nicht lesbar: "+err.message); }
   };
   r.readAsText(f);
@@ -1757,13 +1767,22 @@ async function exportData(){
   if(matchMedia("(pointer:coarse)").matches && navigator.canShare){
     try{
       const file=new File([blob],name,{type:"application/json"});
-      if(navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); return; }
+      if(navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); markExport(); return; }
     }catch(e){ if(e.name==="AbortError") return; }
   }
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download=name;
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  markExport();
+}
+function markExport(){ DB.lastExport=new Date().toISOString(); DB.snooze=null; save(); render(); }
+function unsaved(){ return DB.matches.filter(m=>!DB.lastExport || (m.endDate||m.date)>DB.lastExport); }
+/* Erinnern ab 5 ungesicherten Partien, oder wenn eine davon über 30 Tage alt ist */
+function backupDue(){
+  const now=Date.now(), u=unsaved();
+  if(memoryOnly || !u.length || (DB.snooze && now<Date.parse(DB.snooze))) return 0;
+  return (u.length>=5 || u.some(m=>now-Date.parse(m.endDate||m.date)>30*864e5)) ? u.length : 0;
 }
 
 /* ============ Kurzregeln ============ */
@@ -1879,8 +1898,11 @@ function briefList(items, numbered){
 }
 function openBrief(key){
   const g=def(key), b=g.brief;
-  if(!b) return;
-  let h='<div class="briefhead"><div><h3>'+esc(g.name)+' in Kürze</h3><div class="sub">Gedächtnisstütze, kein vollständiges Regelwerk.</div></div><button class="closex" data-act="closebrief" aria-label="Schließen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3L15 15M15 3L3 15"/></svg></button></div><div class="brief">';
+  const note=DB.notes[key]||"";
+  const house='<h4>Eure Hausregeln</h4><textarea id="housenote" rows="'+(note?Math.min(8,note.split("\n").length+1):2)+'" maxlength="1500" placeholder="Was gilt bei euch anders?">'+esc(note)+'</textarea>';
+  let h='<div class="briefhead"><div><h3>'+esc(g.name)+' in Kürze</h3><div class="sub">'+(b?"Gedächtnisstütze, kein vollständiges Regelwerk.":esc(g.rules))+'</div></div><button class="closex" data-act="closebrief" aria-label="Schließen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3L15 15M15 3L3 15"/></svg></button></div><div class="brief">';
+  if(note||!b) h+=house;
+  if(b){
   h+='<h4>Aufbau</h4>'+briefList(b.setup, true);
   h+='<h4>Dein Zug</h4>';
   if(b.turn.length && b.turn[0].tag!==undefined)
@@ -1889,9 +1911,16 @@ function openBrief(key){
   h+=briefArt(b.art);
   (b.extra||[]).forEach(sec=>{ h+='<h4>'+esc(sec.h)+'</h4>'+briefList(sec.items, false); });
   if(b.note) h+='<div class="note">'+b.note+'</div>';
+  }
+  if(!note&&b) h+=house;
   h+='</div>';
   const root=document.getElementById("sheetroot");
   root.innerHTML='<div class="sheetbg" id="sheetbg"><div class="sheet">'+h+'</div></div>';
+  root.querySelector("#housenote").addEventListener("input", e=>{
+    const v=e.target.value;
+    if(v.trim()) DB.notes[key]=v; else delete DB.notes[key];
+    save();
+  });
   const bg=root.querySelector("#sheetbg");
   if(bg) bg.addEventListener("click", e=>{ if(e.target.id==="sheetbg") root.innerHTML=""; });
 }
@@ -1949,8 +1978,8 @@ document.addEventListener("click", e=>{
   const b=e.target.closest("[data-act]"); if(!b) return;
   const act=b.getAttribute("data-act"), id=b.getAttribute("data-id"), m=DB.current;
   if(act==="newgame"){
-    const gk=b.getAttribute("data-game"), gd=def(gk);
-    setup={game:gk,sel:[],target:gd.target,bidRule:"nomatch"};
+    const gk=b.getAttribute("data-game");
+    setup=Object.assign({game:gk,sel:[]}, optsFrom(DB.matches.filter(x=>x.game===gk&&x.opts).sort((x,y)=>y.date.localeCompare(x.date))[0], gk));
     go("setup");
   }
   else if(act==="settarget"){
@@ -1977,15 +2006,14 @@ document.addEventListener("click", e=>{
     setup={game:t.id,sel:[],target:t.target,bidRule:"nomatch"}; go("setup");
   }
   else if(act==="deltpl"){
-    if(confirm("Vorlage löschen? Gespeicherte Partien bleiben erhalten.")){ DB.templates=DB.templates.filter(t=>t.id!==id); save(); render(); }
+    if(confirm("Vorlage löschen? Gespeicherte Partien bleiben erhalten.")){ DB.templates=DB.templates.filter(t=>t.id!==id); delete DB.notes[id]; save(); render(); }
   }
   else if(act==="nav") go(b.getAttribute("data-view"));
   else if(act==="resume") go("play");
   else if(act==="openmatch"){ resultFrom = view==="stats" ? "stats" : "home"; go("result",id); }
   else if(act==="rematch"){
     const r=DB.matches.find(x=>x.id===id); if(!r) return;
-    setup={game:r.game, sel:r.playerIds.filter(pid=>DB.players.some(p=>p.id===pid)),
-           target:def(r.game).target, bidRule:"nomatch", bestOf:1};
+    setup=Object.assign({game:r.game, sel:r.playerIds.filter(pid=>DB.players.some(p=>p.id===pid))}, optsFrom(r, r.game));
     if(setup.sel.length>=def(r.game).min) startMatch(); else go("setup");
   }
   else if(act==="togglep"){
@@ -2039,10 +2067,11 @@ document.addEventListener("click", e=>{
   else if(act==="stattab"){ statTab=b.getAttribute("data-tab"); render(); }
   else if(act==="delmatch"){ if(confirm("Partie löschen?")){ DB.matches=DB.matches.filter(x=>x.id!==id); save(); render(); } }
   else if(act==="export") exportData();
+  else if(act==="snooze"){ DB.snooze=new Date(Date.now()+7*864e5).toISOString(); save(); render(); }
   else if(act==="importclick") document.getElementById("importfile").click();
   else if(act==="checkupdate") checkUpdate(true);
   else if(act==="applyupdate") applyUpdate();
-  else if(act==="reset"){ if(confirm("Wirklich alles löschen?")&&confirm("Sicher? Das lässt sich nicht rückgängig machen.")){ DB={v:2,players:[],matches:[],current:null}; save(); go("home"); } }
+  else if(act==="reset"){ if(confirm("Wirklich alles löschen?")&&confirm("Sicher? Das lässt sich nicht rückgängig machen.")){ DB=migrate({}); save(); go("home"); } }
 });
 
 /* ============ Start ============ */
