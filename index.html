@@ -141,6 +141,11 @@ details.rules .body{font-size:12.5px;color:var(--muted);line-height:1.5;padding:
 .footlinks button{font-size:12.5px;color:var(--muted);padding:7px 0;text-align:left}
 .footlinks button.quit{color:var(--danger);opacity:.75}
 
+.seg{display:flex;background:var(--surface2);border-radius:13px;padding:4px;margin-bottom:11px}
+.seg button{flex:1;padding:10px 8px;border-radius:10px;font-size:15px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--bg);color:var(--text)}
+.deckf{margin-bottom:11px}
+.deckf .chip{padding:8px 12px;font-size:14px}
 /* Kurzregeln */
 .briefhead{position:sticky;top:-16px;z-index:2;background:var(--surface);display:flex;align-items:flex-start;gap:10px;margin:-16px 0 0;padding:16px 0 4px}
 .briefhead>div{flex:1}
@@ -276,7 +281,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "2.9.0";
+const APP_VERSION = "2.10.0";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -299,6 +304,8 @@ function migrate(d){
     if(!c.tally) c.tally = {};
   }
   d.templates = Array.isArray(d.templates) ? d.templates : [];
+  d.homeTab = d.homeTab==="cards" ? "cards" : "own";
+  d.deck = ["fr","by"].includes(d.deck) ? d.deck : "all";
   d.notes = (d.notes && typeof d.notes==="object") ? d.notes : {};
   d.lastExport = d.lastExport || null;
   d.snooze = d.snooze || null;
@@ -687,6 +694,151 @@ const GAMES = {
     sub:"Nur Sieger", rules:"Kein Punktesystem hinterlegt, es wird nur festgehalten, wer gewonnen hat. Auf Wunsch als Best of 3 oder Best of 5: die Partie zählt dann als ein Sieg für die Person, die zuerst die Mehrheit der Einzelspiele holt."
   }
 };
+
+/* ============ Klassische Kartenspiele ============
+   decks: fr = französisches Blatt, by = bayerisches Blatt.
+   Farb- und Bildnamen in eckigen Klammern stellt deckText() auf das gewählte Blatt um. */
+const DECKS = {fr:"Französisch", by:"Bayerisch"};
+const DECKWORDS = {
+  D:["Dame","Ober"], Dn:["Damen","Ober"], B:["Bube","Unter"], Bn:["Buben","Unter"],
+  A:["Ass","Sau"], An:["Asse","Säue"],
+  KR:["Kreuz","Eichel"], PI:["Pik","Gras"], HE:["Herz","Herz"], KA:["Karo","Schellen"]
+};
+function deckText(t, deck){ return t.replace(/\[([A-Za-z]+)\]/g,(x,k)=>DECKWORDS[k]?DECKWORDS[k][deck==="by"?1:0]:x); }
+const RP = {layout:"digits", negative:true, sum:true};
+const CLASSIC = {
+  skat:{
+    name:"Skat", accent:"#E2574C", pip:"♣", mode:"rounds", min:3, max:4, decks:["fr","by"],
+    sub:"Reizen und Stechen", dir:"high", keypad:RP,
+    rules:"Eingetragen wird der Spielwert für den Alleinspieler, bei verlorenem Spiel das Doppelte mit Minus, alle anderen bekommen 0. Höchste Summe gewinnt. Zu viert setzt der Geber aus.",
+    brief:{
+      setup:["32 Karten, 7 bis [A]. Zu dritt, zu viert setzt der Geber aus.","Geben: jedem 3, dann <b>2 in den Skat</b>, dann jedem 4, dann jedem 3. Jeder hat 10 Karten.","<b>Geben, Hören, Sagen:</b> Der Zweite nach dem Geber reizt den Ersten, danach reizt der Dritte den, der übrig ist. Los geht es bei 18."],
+      turn:["<b>Skat.</b> Wer am höchsten reizt, spielt allein gegen die anderen. Skat aufnehmen und 2 Karten drücken, oder Hand spielen.","<b>Ansagen:</b> Farbspiel, Grand oder Null.","<b>Stechen.</b> Links vom Geber kommt raus. Farbe bedienen ist Pflicht, sonst darfst du stechen oder abwerfen."],
+      extra:[{h:"Trumpf", items:["Oben die vier [Bn]: <b>[KR], [PI], [HE], [KA]</b>.","Danach die Trumpffarbe: [A], 10, König, [D], 9, 8, 7.","Beim <b>Grand</b> sind nur die [Bn] Trumpf, bei <b>Null</b> gar nichts, dort darf der Alleinspieler keinen Stich machen."]},
+        {h:"Augen", items:["[A] 11, Zehn 10, König 4, [D] 3, [B] 2. Zusammen 120.","Der Alleinspieler braucht <b>61</b>. Mit 30 oder weniger ist man Schneider."]},
+        {h:"Spielwert", items:["[KA] 9, [HE] 10, [PI] 11, [KR] 12, Grand 24.","Mal <b>Spitzen plus 1</b>: Wie viele Trümpfe hast du von oben lückenlos, oder wie viele fehlen dir? Hand, Schneider und Schwarz zählen je eins dazu.","Null fest: 23, Hand 35, offen 46, offen Hand 59.","Verloren zählt <b>doppelt minus</b>."]}],
+      note:"Beispiel: mit zwei [Bn] von oben, [HE] ist Trumpf, einfach gewonnen. Mit 2, Spiel 3, mal 10 macht 30."}},
+  doppelkopf:{
+    name:"Doppelkopf", accent:"#4C8DE2", pip:"♦", mode:"rounds", min:4, max:5, decks:["fr"], zero:true,
+    sub:"Re gegen Kontra", dir:"high", keypad:RP,
+    rules:"Eingetragen werden die Spielpunkte: Gewinner plus, Verlierer minus. Beim Solo rechnet der Alleinspieler dreifach, so ergibt jede Runde zusammen 0. Höchste Summe gewinnt.",
+    brief:{
+      setup:["48 Karten, jede doppelt: 9, 10, [B], [D], König, [A]. Viele spielen ohne Neunen, dann 40.","Jeder bekommt 12 Karten, ohne Neunen 10.","Wer eine <b>[KR]-[D]</b> hat, gehört zu Re, die anderen beiden sind Kontra. Verraten wird das nicht."],
+      turn:["<b>Vorbehalt.</b> Reihum sagt jeder gesund oder Vorbehalt, zum Beispiel für ein Solo oder eine Hochzeit.","<b>Stechen.</b> Links vom Geber kommt raus. Bedienen ist Pflicht, alle Trümpfe gelten dabei als eine Farbe.","Bei zwei gleichen Karten sticht die <b>zuerst gespielte</b>."],
+      extra:[{h:"Trumpf von oben", items:["<b>[HE] 10</b>, die Dulle.","[Dn], dann [Bn], jeweils [KR], [PI], [HE], [KA].","[KA]: [A], 10, König, 9."]},
+        {h:"Augen", items:["[A] 11, Zehn 10, König 4, [D] 3, [B] 2. Zusammen 240.","Re gewinnt mit <b>121</b>, Kontra reichen <b>120</b>, solange niemand etwas angesagt hat."]},
+        {h:"Punkte", items:["Gewonnen 1, dazu je 1 für keine 90, keine 60, keine 30 und schwarz.","Kontra gewinnt: 1 extra, gegen die Alten.","Je 1 extra: gegnerischen <b>Fuchs</b> ([KA]-[A]) gefangen, <b>Doppelkopf</b> (Stich ab 40 Augen), <b>Karlchen</b> ([KR]-[B] macht den letzten Stich)."]},
+        {h:"Hochzeit", items:["Beide [KR]-[Dn] auf einer Hand: ansagen. Partner wird, wer den ersten Stich macht, der nicht an dich geht, innerhalb der ersten drei Stiche. Sonst spielst du allein."]}],
+      note:"Kaum ein Spiel hat so viele Hausregeln: Schweinchen, Armut, zweite Dulle sticht die erste. Klärt das vorher und schreibt es unten rein."}},
+  schafkopf:{
+    name:"Schafkopf", accent:"#3E9B5F", pip:"♠", mode:"rounds", min:4, max:5, decks:["by"], zero:true,
+    sub:"Sauspiel, Wenz, Solo", dir:"high", keypad:RP,
+    rules:"Eingetragen wird, was jeder gewinnt oder zahlt, zum Beispiel in Cent. Jede Runde ergibt zusammen 0. Höchste Summe gewinnt.",
+    brief:{
+      setup:["32 Karten, 7 bis Sau. Zu viert.","Geben: <b>zweimal 4 Karten</b>, jeder hat 8.","Links vom Geber beginnt: reihum sagt jeder weiter oder dass er spielen will. Das höhere Spiel geht vor: Solo vor Wenz vor Sauspiel."],
+      turn:["<b>Ansagen</b>, was gespielt wird.","<b>Stechen.</b> Links vom Geber kommt raus. Farbe oder Trumpf bedienen ist Pflicht, sonst freie Wahl."],
+      extra:[{h:"Die Spiele", items:["<b>Sauspiel:</b> Du rufst die Sau von Eichel, Gras oder Schellen. Wer sie hat, spielt mit dir. Du brauchst selbst eine Karte dieser Farbe, darfst die Sau aber nicht haben.","<b>Wenz:</b> allein gegen drei, nur die Unter sind Trumpf.","<b>Solo:</b> allein gegen drei, Ober, Unter und eine Farbe deiner Wahl sind Trumpf."]},
+        {h:"Trumpf beim Sauspiel", items:["4 <b>Ober</b>: Eichel, Gras, Herz, Schellen.","4 <b>Unter</b> in derselben Reihenfolge.","Dann Herz: Sau, 10, König, 9, 8, 7."]},
+        {h:"Augen", items:["Sau 11, Zehn 10, König 4, Ober 3, Unter 2. Zusammen 120.","Die Spieler brauchen <b>61</b>, den anderen reichen 60.","Schneider frei: Spieler ab 31, Gegner ab 30."]},
+        {h:"Abrechnung", items:["Tarif vorher ausmachen, Solo kostet mehr als das Sauspiel.","Aufschlag für Schneider, Schwarz und <b>Laufende</b>, also die höchsten Trümpfe lückenlos auf einer Seite. Meist ab 3, beim Wenz manchmal ab 2."]}],
+      note:"Wird die Ruffarbe angespielt, muss die gerufene Sau fallen. Ihr Besitzer darf die Farbe selbst nur mit der Sau anspielen, außer er hat mindestens vier Karten davon, dann darf er unten durch."}},
+  watten:{
+    name:"Watten", accent:"#C98A2B", pip:"♥", mode:"rounds", min:2, max:4, decks:["by"],
+    sub:"Zwei gegen zwei", dir:"high", target:15, targets:[11,15,18], keypad:{layout:"digits",negative:true,sum:true},
+    rules:"Eingetragen werden die Punkte je Spiel, meist 2, nach dem Ausschaffen mehr. Wer zuerst das Ziel erreicht, gewinnt. Zu viert reicht ein Eintrag je Team, legt dafür zwei Namen an.",
+    brief:{
+      setup:["32 Karten, 7 bis Sau. Zu viert, die Partner sitzen sich gegenüber.","Jeder bekommt <b>5 Karten</b>.","Links vom Geber sagt den <b>Schlag</b> an, also einen Wert wie Neuner. Danach sagt der Geber die <b>Trumpffarbe</b>."],
+      turn:["Links vom Geber kommt raus. Es gibt <b>keinen Farbzwang</b>, jeder darf jede Karte legen.","Ausnahme: Wird mit der Haube eröffnet, heißt es <b>Trumpf oder Kritisch</b>, alle müssen das zugeben.","Wer zuerst <b>3 Stiche</b> hat, gewinnt das Spiel."],
+      extra:[{h:"Was sticht, von oben", items:["Die drei <b>Kritischen</b>: Maxi (Herz-König), Belli (Schellen-7), Spitz (Eichel-7).","Die <b>Haube</b>: Schlag und Trumpf in einer Karte.","Die anderen drei Schläge, untereinander gewinnt der zuerst gespielte.","Trumpffarbe, dann die angespielte Farbe."]},
+        {h:"Punkte", items:["Gewonnen: <b>2 Punkte</b>.","<b>Ausschaffen:</b> um eins erhöhen. Die anderen gehen mit oder geben auf, dann zählt der alte Wert. Danach dürfen nur sie erhöhen.","Ziel ist meist 15. Wer nur noch 2 Punkte braucht, ist <b>gespannt</b> und darf nicht mehr erhöhen."]}],
+      note:"Deuten gehört dazu: Ihr dürft euch mit Zeichen verraten, was ihr habt, aber erst wenn Schlag und Trumpf stehen. Das hier ist die bayerische Fassung, in Tirol und Südtirol läuft manches anders."}},
+  schwimmen:{
+    name:"Schwimmen", accent:"#2FA8B8", pip:"31", mode:"winner", min:2, max:9, decks:["fr","by"],
+    sub:"Auch Einunddreißig", rules:"Festgehalten wird, wer am Ende übrig bleibt. Die Leben zählt ihr am besten mit Münzen oder Streichhölzern.",
+    brief:{
+      setup:["32 Karten, 7 bis [A]. Jeder hat <b>3 Leben</b>.","Jeder bekommt 3 Karten, der Geber <b>zwei Päckchen</b> zu je 3.","Der Geber schaut eins davon an. Behält er es, kommt das andere offen in die Mitte. Sonst legt er es offen hin und nimmt das zweite."],
+      turn:[{tag:"Entweder",text:"<b>Tauschen.</b> Eine Karte mit der Mitte tauschen oder alle drei. Zwei gehen nicht."},{tag:"Oder",text:"<b>Schieben.</b> Du machst nichts. Schieben alle, kommen drei neue Karten in die Mitte."},{tag:"Oder",text:"<b>Klopfen.</b> Alle anderen sind noch genau einmal dran, dann wird aufgedeckt."}],
+      extra:[{h:"Punkte auf der Hand", items:["Nur Karten <b>derselben Farbe</b> zählen zusammen.","[A] 11, König, [D] und [B] je 10, der Rest nach Zahl.","Drei gleiche, etwa drei Achter: <b>30,5</b>.","<b>31</b> beendet die Runde sofort, zum Beispiel [A], König und 10 in [HE]."]},
+        {h:"Leben", items:["Wer am wenigsten hat, verliert ein Leben.","Alle drei weg: Du <b>schwimmst</b> und darfst weiterspielen, bis du noch einmal verlierst.","Wer zuletzt übrig ist, gewinnt."]}],
+      note:"Oft gespielt: Drei [An] sind <b>Feuer</b>, die Runde endet sofort und alle anderen verlieren ein Leben."}},
+  arschloch:{
+    name:"Arschloch", accent:"#B8743A", pip:"♛", mode:"winner", min:3, max:8, decks:["fr","by"], bestOf:true,
+    sub:"Auch Präsident", rules:"Festgehalten wird, wer zuerst alle Karten los ist. Als Best of 3 oder 5 zählt die Serie als eine Partie.",
+    brief:{
+      setup:["32 oder 52 Karten, bei vielen Leuten auch zwei Blätter.","<b>Alle</b> Karten verteilen.","In der ersten Runde kommt links vom Geber raus."],
+      turn:[{tag:"Rauskommen",text:"Eine Karte legen, oder mehrere mit <b>gleichem Wert</b>."},{tag:"Mitgehen",text:"<b>Gleich viele</b> Karten mit höherem Wert legen, oder passen."},{tag:"Stich",text:"Passen alle, geht der Stapel weg. Wer zuletzt gelegt hat, kommt neu raus."}],
+      extra:[{h:"Ämter", items:["Wer zuerst fertig ist, wird <b>Präsident</b>, der Zweite Vize.","Der Letzte ist das <b>Arschloch</b>, der Vorletzte Vize-Arschloch."]},
+        {h:"Nächste Runde", items:["Das Arschloch mischt und gibt.","Es gibt dem Präsidenten seine <b>besten Karten</b>, meist 2, und bekommt genauso viele, die der nicht braucht.","Die beiden Vize tauschen eine Karte."]}],
+      note:"Welche Karte die höchste ist, unterscheidet sich: meist das [A], bei 52 Karten oft die 2. Macht das vorher aus, genau wie die Zahl der Tauschkarten."}},
+  maumau:{
+    name:"Mau-Mau", accent:"#D9508A", pip:"7", mode:"winner", min:2, max:6, decks:["fr","by"], bestOf:true,
+    sub:"Karten loswerden", rules:"Festgehalten wird, wer zuerst alle Karten los ist. Als Best of 3 oder 5 zählt die Serie als eine Partie.",
+    brief:{
+      setup:["32 Karten. Jeder bekommt <b>5</b>, manche spielen mit 6 oder 7.","Eine Karte offen in die Mitte, der Rest verdeckt daneben."],
+      turn:[{tag:"Entweder",text:"<b>Legen.</b> Eine Karte mit gleicher Farbe oder gleichem Wert."},{tag:"Oder",text:"<b>Ziehen.</b> Eine Karte vom Stapel. Passt sie, darfst du sie meist gleich legen."}],
+      extra:[{h:"Besondere Karten", items:["<b>7:</b> Der Nächste zieht 2. Legt er selbst eine 7, zieht der danach 4, und so weiter.","<b>8:</b> Der Nächste setzt aus.","<b>[B]:</b> passt auf jede Farbe, du wünschst dir eine neue."]},
+        {h:"Ende", items:["Bei der vorletzten Karte <b>Mau</b> sagen. Vergessen kostet Strafkarten.","Wer zuerst keine Karten mehr hat, gewinnt."]}],
+      note:"Oft gilt: [B] auf [B] geht nicht. Die Sonderkarten sind überall ein bisschen anders."}},
+  romme:{
+    name:"Rommé", accent:"#8E6BE0", pip:"J", mode:"rounds", min:2, max:6, decks:["fr"],
+    sub:"Wenig gewinnt", dir:"low", target:0, targets:[0,200,300,500], keypad:{layout:"digits",negative:false,sum:true},
+    rules:"Eingetragen werden die Augen, die am Rundenende noch auf der Hand sind, wer fertig ist bekommt 0. Niedrigste Summe gewinnt.",
+    brief:{
+      setup:["Zwei Blätter mit 52 Karten plus <b>6 Joker</b>, zusammen 110.","Jeder bekommt <b>13 Karten</b>.","Eine Karte offen als Ablage, der Rest verdeckt daneben."],
+      turn:["<b>Ziehen</b>, vom Stapel oder die oberste von der Ablage.","<b>Auslegen</b>, wenn du kannst und willst.","<b>Eine Karte ablegen.</b>"],
+      extra:[{h:"Auslegen", items:["<b>Satz:</b> 3 oder 4 gleiche Werte in verschiedenen Farben.","<b>Folge:</b> mindestens 3 Karten einer Farbe hintereinander.","Das <b>erste Mal</b> müssen es zusammen mindestens 40 Punkte sein. Danach darfst du auch überall anlegen.","Ein <b>Joker</b> ersetzt jede Karte. Wer die echte hat, darf ihn austauschen und muss ihn gleich wieder auslegen."]},
+        {h:"Punkte", items:["Wer alles los ist, gewinnt die Runde. Die anderen zählen ihre Handkarten.","Joker 20, [A] 11, Bilder 10, der Rest nach Zahl.","<b>Hand-Rommé:</b> alles auf einmal ausgelegt, bevor jemand anders etwas liegen hat. Dann zählt es für die anderen doppelt."]}],
+      note:"Statt 40 Punkten spielen manche mit 30 oder 50."}},
+  sechsundsechzig:{
+    name:"Sechsundsechzig", accent:"#5BB04A", pip:"66", mode:"rounds", min:2, max:2, decks:["fr","by"],
+    sub:"Zu zweit bis 7", dir:"high", target:7, targets:[7], keypad:{layout:"digits",negative:false,sum:false},
+    rules:"Eingetragen werden die Siegpunkte je Spiel, also 1, 2 oder 3 für den Gewinner und 0 für den anderen. Wer zuerst 7 hat, gewinnt.",
+    brief:{
+      setup:["24 Karten, 9 bis [A].","Jeder bekommt <b>6 Karten</b>.","Die nächste Karte offen hinlegen, sie zeigt den <b>Trumpf</b>. Der Rest kommt als Stapel quer drauf."],
+      turn:["Karte ausspielen. Solange der Stapel liegt, muss <b>nicht bedient</b> werden.","Wer sticht, zieht zuerst nach und kommt wieder raus.","Ist der Stapel leer oder zugedreht, muss man <b>bedienen und stechen</b>, wenn es geht."],
+      extra:[{h:"Augen", items:["[A] 11, Zehn 10, König 4, [D] 3, [B] 2.","<b>König und [D]</b> einer Farbe: 20 ansagen, in Trumpf 40. Nur wenn du ausspielst.","Der letzte Stich bringt 10, außer es wurde zugedreht."]},
+        {h:"Gewinnen", items:["Wer <b>66 Augen</b> hat, sagt es an und gewinnt.","<b>1 Punkt</b>, wenn der andere 33 oder mehr hat. <b>2</b>, wenn er weniger hat. <b>3</b>, wenn er keinen Stich hat."]}],
+      note:"Mit der Trumpf-9 darfst du dir die offene Trumpfkarte holen, wenn du dran bist. Zudrehen heißt: Es wird nicht mehr nachgezogen, dann musst du es mit deinen Karten schaffen."}},
+  offiziersskat:{
+    name:"Offiziersskat", accent:"#6D8FA8", pip:"2", mode:"rounds", min:2, max:2, decks:["fr","by"],
+    sub:"Skat zu zweit", dir:"high", keypad:RP,
+    rules:"Eingetragen wird, was ihr ausgemacht habt, am einfachsten die Augen aus jedem Spiel. Höchste Summe gewinnt.",
+    brief:{
+      setup:["32 Karten. Jeder bekommt 4 Karten <b>verdeckt</b> vor sich.","Der Gegner des Gebers bekommt 4 <b>offen</b> darauf und bestimmt damit den Trumpf. Dann bekommt der Geber seine 4 offenen.","Den Rest genauso verteilen. Am Ende hat jeder 8 verdeckte und 8 offene Karten."],
+      turn:["Wer den Trumpf bestimmt hat, kommt raus.","<b>Bedienen</b> ist Pflicht, sonst stechen oder abwerfen.","Wird eine verdeckte Karte frei, nach dem Stich umdrehen. Wer sticht, kommt wieder raus."],
+      extra:[{h:"Trumpf", items:["Oben die [Bn]: [KR], [PI], [HE], [KA].","Danach die Trumpffarbe: [A], 10, König, [D], 9, 8, 7."]},
+        {h:"Augen", items:["[A] 11, Zehn 10, König 4, [D] 3, [B] 2. Zusammen 120.","Mit <b>61</b> hast du gewonnen. Bei 60 zu 60 verliert, wer den Trumpf bestimmt hat."]}],
+      note:"Auch bekannt als Bauernskat oder Seemannsskat."}},
+  hearts:{
+    name:"Hearts", accent:"#E04B5F", pip:"♥", mode:"rounds", min:4, max:4, decks:["fr"],
+    sub:"Herzen vermeiden", dir:"low", target:100, targets:[50,100,150], keypad:{layout:"digits",negative:true,sum:true},
+    rules:"Eingetragen werden die Strafpunkte je Runde, zusammen immer 26, bei einem Durchmarsch 78. Hat jemand das Ziel erreicht, ist Schluss und die niedrigste Summe gewinnt.",
+    brief:{
+      setup:["52 Karten, zu viert, jeder bekommt <b>13</b>.","Jeder gibt <b>3 Karten</b> verdeckt weiter: erst nach links, in der nächsten Runde nach rechts, dann gegenüber, in der vierten gar nicht."],
+      turn:["Wer die <b>[KR]-2</b> hat, kommt damit raus.","Farbe bedienen ist Pflicht. Wer nicht kann, wirft ab, was er will.","Die höchste Karte der angespielten Farbe holt den Stich. <b>Trumpf gibt es nicht.</b>"],
+      extra:[{h:"Strafpunkte", items:["Jedes [HE]: <b>1</b>.","Die [PI]-[D]: <b>13</b>.","Alle 26 geholt: <b>Durchmarsch</b>. Du bekommst 0, die anderen je 26."]}],
+      note:"[HE] darf erst angespielt werden, wenn schon eins abgeworfen wurde. Im ersten Stich dürfen weder [HE] noch die [PI]-[D] fallen."}},
+  durak:{
+    name:"Durak", accent:"#7A6BD0", pip:"6", mode:"winner", min:2, max:6, decks:["fr"], loser:"Durak",
+    sub:"Einer verliert", rules:"Festgehalten wird, wer am Ende der Durak ist. In der Statistik zählt die Partie für alle anderen als Sieg.",
+    brief:{
+      setup:["36 Karten, 6 bis [A]. Jeder bekommt <b>6</b>.","Die nächste Karte offen unter den Stapel, sie zeigt den <b>Trumpf</b>.","Wer den niedrigsten Trumpf hat, greift zuerst an."],
+      turn:[{tag:"Angriff",text:"Lege deinem linken Nachbarn eine Karte hin, oder mehrere mit gleichem Wert."},{tag:"Abwehr",text:"Er schlägt jede mit einer höheren Karte derselben Farbe oder mit Trumpf."},{tag:"Nachlegen",text:"Dazulegen geht nur mit Werten, die schon auf dem Tisch liegen. Höchstens 6 Karten, und nie mehr, als er auf der Hand hat."}],
+      extra:[{h:"Danach", items:["<b>Abgewehrt:</b> Die Karten kommen weg, der Verteidiger greift als Nächster an.","<b>Nicht geschafft:</b> Er nimmt alles auf und darf nicht angreifen, der Nächste ist dran.","Alle ziehen auf 6 nach, der Angreifer zuerst, der Verteidiger zuletzt."]},
+        {h:"Ende", items:["Ist der Stapel leer, wird nicht mehr nachgezogen. Wer keine Karten mehr hat, ist raus.","Wer zuletzt Karten hat, ist der <b>Durak</b>."]}],
+      note:"Häufige Variante: Schieben. Hast du eine Karte mit dem gleichen Wert, gibst du den Angriff an den Nächsten weiter."}},
+  luegen:{
+    name:"Lügen", accent:"#C9A227", pip:"?", mode:"winner", min:3, max:6, decks:["fr","by"], bestOf:true,
+    sub:"Auch Mogeln", rules:"Festgehalten wird, wer zuerst alle Karten los ist. Als Best of 3 oder 5 zählt die Serie als eine Partie.",
+    brief:{
+      setup:["32 oder 52 Karten ohne Joker, <b>alle</b> verteilen."],
+      turn:[{tag:"Legen",text:"Karten <b>verdeckt</b> in die Mitte und einen Wert ansagen, zum Beispiel zwei Könige. Stimmen muss das nicht."},{tag:"Oder zweifeln",text:"Glaubst du dem Vorgänger nicht, deckst du seine Karten auf."}],
+      extra:[{h:"Aufgedeckt", items:["<b>Gelogen:</b> Er nimmt den ganzen Stapel.","<b>Stimmt doch:</b> Du nimmst ihn."]},
+        {h:"Ende", items:["Wer zuerst keine Karten mehr hat, gewinnt. Die letzte Karte wird natürlich gern angezweifelt."]}],
+      note:"Macht vorher aus, ob alle beim selben Wert bleiben oder ob jeder den nächsthöheren ansagen muss. Beides ist üblich."}}
+};
+const CLASSICKEYS = Object.keys(CLASSIC);
+
 const GAMEKEYS = ["skyjo","flip7","wizard","qwirkle","duel","targi","patchwork","monopolydeal","kittens"];
 const CUSTOM_ACCENTS = ["#5AA9E6","#E8A93A","#4FD1A1","#FF7A9C","#A97BFF","#FF9F45"];
 function customDef(t){
@@ -698,11 +850,13 @@ function customDef(t){
 }
 function def(k){
   if(GAMES[k]) return GAMES[k];
+  if(CLASSIC[k]) return CLASSIC[k];
   const t=(DB.templates||[]).find(x=>x.id===k);
   if(t) return customDef(t);
   return {name:String(k), accent:"#8A93A0", pip:"?", mode:"rounds", min:2, max:10, sub:"", dir:"high", rules:"", keypad:{layout:"digits",negative:true,sum:true}};
 }
-function allGameKeys(){ return GAMEKEYS.concat((DB.templates||[]).map(t=>t.id)); }
+function ownKeys(){ return GAMEKEYS.concat((DB.templates||[]).map(t=>t.id)); }
+function allGameKeys(){ return ownKeys().concat(CLASSICKEYS); }
 function targetOf(m){ return (m.opts && m.opts.target) ? m.opts.target : (def(m.game).target||0); }
 
 /* ============ Hilfen ============ */
@@ -1087,13 +1241,24 @@ function viewHome(){
     const m=DB.current, g=def(m.game);
     h += '<h2>Läuft gerade</h2><button class="tile wide" data-act="resume"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="name">'+esc(g.name)+' fortsetzen</div><div class="sub">'+esc(m.playerIds.map(playerName).join(", "))+'</div></button>';
   }
-  h += '<h2>Neue Partie</h2><div class="gamegrid">';
-  allGameKeys().forEach(k=>{
+  const tile=(k,sub)=>{
     const g=def(k);
-    h += '<button class="tile" data-act="newgame" data-game="'+k+'"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="name">'+esc(g.name)+'</div><div class="sub">'+esc(g.sub)+'</div></button>';
-  });
-  h += '<button class="tile" data-act="newcustom"><span class="pip" style="background:var(--surface2);color:var(--muted)">+</span><div class="name">Eigenes Spiel</div><div class="sub">Selbst anlegen</div></button>';
-  h += '</div>';
+    return '<button class="tile" data-act="newgame" data-game="'+k+'"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="name">'+esc(g.name)+'</div><div class="sub">'+esc(sub)+'</div></button>';
+  };
+  h += '<h2>Neue Partie</h2><div class="seg"><button class="'+(DB.homeTab==="cards"?"":"on")+'" data-act="hometab" data-v="own">Spiele</button><button class="'+(DB.homeTab==="cards"?"on":"")+'" data-act="hometab" data-v="cards">Kartenspiele</button></div>';
+  if(DB.homeTab==="cards"){
+    const f=DB.deck||"all";
+    h += '<div class="chips deckf">'+[["all","Alle"],["fr","Normales Blatt"],["by","Bayerisches Blatt"]].map(o=>
+      '<button class="chip'+(f===o[0]?" on":"")+'" data-act="deck" data-v="'+o[0]+'">'+o[1]+'</button>').join("")+'</div><div class="gamegrid">';
+    CLASSICKEYS.filter(k=>f==="all"||CLASSIC[k].decks.includes(f)).forEach(k=>{
+      const g=CLASSIC[k];
+      h += tile(k, (g.min===g.max?"Zu "+["","","zweit","dritt","viert"][g.min]:g.min+" bis "+g.max+" Leute")+", "+(g.decks.length>1?"beide Blätter":g.decks[0]==="by"?"bayerisch":"normales Blatt"));
+    });
+    h += '</div>';
+  } else {
+    h += '<div class="gamegrid">'+ownKeys().map(k=>tile(k,def(k).sub)).join("");
+    h += '<button class="tile" data-act="newcustom"><span class="pip" style="background:var(--surface2);color:var(--muted)">+</span><div class="name">Eigenes Spiel</div><div class="sub">Selbst anlegen</div></button></div>';
+  }
   const recent = DB.matches.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
   h += '<h2>Zuletzt gespielt</h2>';
   if(!recent.length) h += '<div class="empty">Noch nichts gespielt.</div>';
@@ -1121,8 +1286,9 @@ function viewSetup(){
   if(g.target!==undefined && g.mode==="rounds"){
     const cur = setup.target===undefined ? g.target : setup.target;
     h += '<h2>Zielpunktzahl</h2><div class="chips">';
-    [100,150,200,250,300].forEach(n=> h+='<button class="chip'+(cur===n?" on":"")+'" data-act="settarget" data-n="'+n+'">'+n+'</button>');
-    h += '<button class="chip'+([100,150,200,250,300].includes(cur)?"":" on")+'" data-act="settarget" data-n="custom">'+([100,150,200,250,300].includes(cur)?"anderer Wert":cur||"ohne Ziel")+'</button></div>';
+    const T=g.targets||[100,150,200,250,300];
+    T.forEach(n=> h+='<button class="chip'+(cur===n?" on":"")+'" data-act="settarget" data-n="'+n+'">'+(n||"ohne Ziel")+'</button>');
+    h += '<button class="chip'+(T.includes(cur)?"":" on")+'" data-act="settarget" data-n="custom">'+(T.includes(cur)?"anderer Wert":cur||"ohne Ziel")+'</button></div>';
   }
   if(g.bestOf){
     const n=setup.bestOf||1;
@@ -1180,7 +1346,7 @@ function finishMatch(m,opts){
 /* ============ Ergebnis ============ */
 function viewResult(r){
   const g=def(r.game);
-  let h='<div class="result"><div class="lbl">'+(r.winnerIds.length>1?"Gleichstand":"Sieg")+'</div><div class="who">'+esc(r.winnerIds.map(playerName).join(" und "))+'</div>';
+  let h='<div class="result"><div class="lbl">'+(r.winnerIds.length>1&&!g.loser?"Gleichstand":"Sieg")+'</div><div class="who">'+esc(r.winnerIds.map(playerName).join(" und "))+'</div>';
   if(r.special) h+='<div class="pts">'+esc(r.special)+'</div>';
   else if(r.mode!=="winner"&&r.winnerIds.length) h+='<div class="pts">'+r.totals[r.winnerIds[0]]+' Punkte</div>';
   h+='</div>';
@@ -1401,13 +1567,15 @@ function winnerView(m,g){
       h+='</div></div>';
     });
   }
-  h+='<h2>'+(n>1?"Wer hat dieses Spiel gewonnen":"Wer hat gewonnen")+'</h2><div class="chips">';
+  h+='<h2>'+(g.loser?"Wer ist der "+g.loser:n>1?"Wer hat dieses Spiel gewonnen":"Wer hat gewonnen")+'</h2><div class="chips">';
   m.playerIds.forEach(id=>h+='<button class="chip" data-act="setwinner" data-id="'+id+'">'+esc(playerName(id))+'</button>');
   h+='</div><div class="tiny" style="margin-top:9px">'+(n>1?"Ein Tipp zählt das Spiel, die Partie endet bei "+needWins(m)+" Siegen.":"Ein Tipp speichert die Partie.")+'</div>';
   h+=playFoot(m,g,(n>1&&games.length?'<button data-act="undogame">Letztes Spiel zurück</button>':''));
   return h;
 }
 function recordGame(m,id){
+  const L=def(m.game).loser;
+  if(L) return finishMatch(m,{winnerIds:m.playerIds.filter(x=>x!==id), special:L+": "+playerName(id)});
   if(bestOfN(m)<2) return finishMatch(m,{winnerIds:[id]});
   m.games=(m.games||[]).concat([id]);
   const lead=seriesLeader(m);
@@ -1452,6 +1620,10 @@ function openRound(m, editIdx){
     const fields = m.playerIds.map(id=>({key:id, label:playerName(id), layout:"digits", value: old? old.raw[id] : ""}));
     Pad.open({title:"Runde "+nr, sub:"Weiter springt zur nächsten Person",
       layout:"digits", negative:kp.negative!==false, sum:kp.sum!==false, quick:kp.quick, fields,
+      summary: g.zero ? (vals)=>{
+        const sum=m.playerIds.reduce((a,id)=>a+(vals[id]||0),0);
+        return sum===0 ? {text:"Zusammen 0, geht auf."} : {text:"Zusammen "+(sum>0?"+":"")+sum+", am Ende sollte 0 rauskommen."};
+      } : null,
       onDone:(vals)=>{
         const raw={}; m.playerIds.forEach(id=>raw[id]=vals[id]);
         putRound(m, editIdx, {raw, final:Object.assign({},raw), doubled:null});
@@ -1896,12 +2068,17 @@ function briefList(items, numbered){
   items.forEach((t,i)=> h+='<li><span class="bk">'+(numbered?(i+1):"\u00b7")+'</span><span>'+t+'</span></li>');
   return h+'</ul>';
 }
+let briefDeck=null;
 function openBrief(key){
   const g=def(key), b=g.brief;
+  const both=!!g.decks && g.decks.length>1;
+  const deck=!g.decks ? "fr" : (both ? (briefDeck||(DB.deck==="by"?"by":"fr")) : g.decks[0]);
   const note=DB.notes[key]||"";
   const house='<h4>Eure Hausregeln</h4><textarea id="housenote" rows="'+(note?Math.min(8,note.split("\n").length+1):2)+'" maxlength="1500" placeholder="Was gilt bei euch anders?">'+esc(note)+'</textarea>';
   let h='<div class="briefhead"><div><h3>'+esc(g.name)+' in Kürze</h3><div class="sub">'+(b?"Gedächtnisstütze, kein vollständiges Regelwerk.":esc(g.rules))+'</div></div><button class="closex" data-act="closebrief" aria-label="Schließen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3L15 15M15 3L3 15"/></svg></button></div><div class="brief">';
+  if(both) h+='<div class="chips deckf">'+["fr","by"].map(d=>'<button class="chip'+(d===deck?" on":"")+'" data-act="briefdeck" data-id="'+key+'" data-v="'+d+'">'+DECKS[d]+'</button>').join("")+'</div>';
   if(note||!b) h+=house;
+  const cut=h.length;
   if(b){
   h+='<h4>Aufbau</h4>'+briefList(b.setup, true);
   h+='<h4>Dein Zug</h4>';
@@ -1912,6 +2089,7 @@ function openBrief(key){
   (b.extra||[]).forEach(sec=>{ h+='<h4>'+esc(sec.h)+'</h4>'+briefList(sec.items, false); });
   if(b.note) h+='<div class="note">'+b.note+'</div>';
   }
+  h=h.slice(0,cut)+deckText(h.slice(cut),deck);
   if(!note&&b) h+=house;
   h+='</div>';
   const root=document.getElementById("sheetroot");
@@ -2041,7 +2219,7 @@ document.addEventListener("click", e=>{
   else if(act==="undogame"){ if(m.games&&m.games.length){ m.games.pop(); save(); render(); } }
   else if(act==="setbestof"){ setup.bestOf=toInt(b.getAttribute("data-n")); render(); }
   else if(act==="toggletable"){ tableOpen=!tableOpen; render(); }
-  else if(act==="brief"){ openBrief(b.getAttribute("data-game")); }
+  else if(act==="brief"){ briefDeck=null; openBrief(b.getAttribute("data-game")); }
   else if(act==="closebrief"){ document.getElementById("sheetroot").innerHTML=""; }
   else if(act==="order"){ openOrder(m); }
   else if(act==="closeorder"){ document.getElementById("sheetroot").innerHTML=""; render(); }
@@ -2067,6 +2245,9 @@ document.addEventListener("click", e=>{
   else if(act==="stattab"){ statTab=b.getAttribute("data-tab"); render(); }
   else if(act==="delmatch"){ if(confirm("Partie löschen?")){ DB.matches=DB.matches.filter(x=>x.id!==id); save(); render(); } }
   else if(act==="export") exportData();
+  else if(act==="hometab"){ DB.homeTab=b.getAttribute("data-v"); save(); render(); }
+  else if(act==="deck"){ DB.deck=b.getAttribute("data-v"); save(); render(); }
+  else if(act==="briefdeck"){ briefDeck=b.getAttribute("data-v"); openBrief(id); }
   else if(act==="snooze"){ DB.snooze=new Date(Date.now()+7*864e5).toISOString(); save(); render(); }
   else if(act==="importclick") document.getElementById("importfile").click();
   else if(act==="checkupdate") checkUpdate(true);
