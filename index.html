@@ -130,9 +130,6 @@ table.score.pt .sumcol{position:sticky;right:0;background:var(--surface);font-si
 table.score.pt th.sumcol{font-size:11.5px;font-weight:700;color:var(--muted)}
 table.score.pt tbody tr:last-child td{border-bottom:none}
 
-.seg{display:flex;background:var(--surface2);border-radius:13px;padding:4px;margin-bottom:11px}
-.seg button{flex:1;padding:10px 8px;border-radius:10px;font-size:15px;font-weight:600;color:var(--muted)}
-.seg button.on{background:var(--bg);color:var(--text)}
 .deckf{margin-bottom:11px}
 .deckf .chip{padding:8px 12px;font-size:14px}
 /* Kopfleiste: Symbole */
@@ -317,7 +314,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "3.0.0";
+const APP_VERSION = "3.0.1";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -340,7 +337,7 @@ function migrate(d){
     if(!c.tally) c.tally = {};
   }
   d.templates = Array.isArray(d.templates) ? d.templates : [];
-  d.homeTab = d.homeTab==="cards" ? "cards" : "own";
+  delete d.homeTab;
   d.deck = ["fr","by"].includes(d.deck) ? d.deck : "all";
   d.notes = (d.notes && typeof d.notes==="object") ? d.notes : {};
   d.lastExport = d.lastExport || null;
@@ -1240,10 +1237,11 @@ function render(){
   const isTab = ["home","stats","players","data"].includes(view);
   back.hidden = isTab;
   document.getElementById("tmenu").hidden = view!=="play";
-  back.onclick = ()=>go(view==="result" ? resultFrom : "home");
+  back.onclick = ()=>go(view==="result" ? resultFrom : view==="setup"&&CLASSIC[setup.game] ? "cards" : "home");
   let html="", barhtml="";
   const m = DB.current;
   if(view==="home"){ setAccent("#3FA9E0"); title.textContent="Punkteblock"; html=viewHome(); }
+  else if(view==="cards"){ setAccent("#D9B45B"); title.textContent="Kartenspiele"; html=viewCards(); }
   else if(view==="setup"){ const g=def(setup.game); setAccent(g.accent); title.textContent=g.name; html=viewSetup(); barhtml=barSetup(); }
   else if(view==="play"){ if(!m) return go("home"); setAccent(def(m.game).accent); title.textContent=def(m.game).name; html=viewPlay(m); barhtml=barPlay(m); }
   else if(view==="result"){ const r=DB.matches.find(x=>x.id===viewArg); if(!r) return go("home"); setAccent(def(r.game).accent); title.textContent="Ergebnis"; html=viewResult(r); barhtml=barResult(r); }
@@ -1275,6 +1273,16 @@ function navBar(){
 }
 
 /* ============ Start ============ */
+function gameTile(k){
+  const g=def(k);
+  return '<button class="tile" data-act="newgame" data-game="'+k+'"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="tx"><div class="name">'+esc(g.name)+'</div><div class="sub">'+esc(people(g))+'</div></div></button>';
+}
+function viewCards(){
+  const f=DB.deck||"all";
+  return '<div class="chips deckf">'+[["all","Alle"],["fr","Normales Blatt"],["by","Bayerisches Blatt"]].map(o=>
+    '<button class="chip'+(f===o[0]?" on":"")+'" data-act="deck" data-v="'+o[0]+'">'+o[1]+'</button>').join("")+'</div><div class="gamegrid">'+
+    CLASSICKEYS.filter(k=>f==="all"||CLASSIC[k].decks.includes(f)).map(k=>gameTile(k)).join("")+'</div>';
+}
 function viewHome(){
   let h="";
   if(updateReady) h += '<div class="banner"><span style="flex:1">Version '+esc(updateReady)+' liegt auf dem Server.</span><button class="btn accent" data-act="applyupdate">Laden</button></div>';
@@ -1287,24 +1295,9 @@ function viewHome(){
     const last=lastMatch(m=>GAMES[m.game]||CLASSIC[m.game]||(DB.templates||[]).some(t=>t.id===m.game));
     if(last && last.playerIds.every(id=>DB.players.some(p=>p.id===id))) h += quickCard(def(last.game), "rematch", last.id, last.playerIds, "Nochmal");
   }
-  const tile=(k,sub)=>{
-    const g=def(k);
-    return '<button class="tile" data-act="newgame" data-game="'+k+'"><span class="glow" style="background:'+g.accent+'"></span><span class="pip" style="background:'+g.accent+'">'+g.pip+'</span><div class="tx"><div class="name">'+esc(g.name)+'</div><div class="sub">'+esc(sub)+'</div></div></button>';
-  };
-  h += '<h2>Neue Partie</h2><div class="seg"><button class="'+(DB.homeTab==="cards"?"":"on")+'" data-act="hometab" data-v="own">Spiele</button><button class="'+(DB.homeTab==="cards"?"on":"")+'" data-act="hometab" data-v="cards">Kartenspiele</button></div>';
-  if(DB.homeTab==="cards"){
-    const f=DB.deck||"all";
-    h += '<div class="chips deckf">'+[["all","Alle"],["fr","Normales Blatt"],["by","Bayerisches Blatt"]].map(o=>
-      '<button class="chip'+(f===o[0]?" on":"")+'" data-act="deck" data-v="'+o[0]+'">'+o[1]+'</button>').join("")+'</div><div class="gamegrid">';
-    CLASSICKEYS.filter(k=>f==="all"||CLASSIC[k].decks.includes(f)).forEach(k=>{
-      const g=CLASSIC[k];
-      h += tile(k, people(g));
-    });
-    h += '</div>';
-  } else {
-    h += '<div class="gamegrid">'+ownKeys().map(k=>tile(k,people(def(k)))).join("");
-    h += '<button class="tile" data-act="newcustom"><span class="pip" style="background:var(--surface2);color:var(--muted)">+</span><div class="tx"><div class="name">Eigenes Spiel</div></div></button></div>';
-  }
+  h += '<h2>Neue Partie</h2><div class="gamegrid">'+ownKeys().map(k=>gameTile(k)).join("");
+  h += '<button class="tile" data-act="cards"><span class="glow" style="background:#D9B45B"></span><span class="pip" style="background:#D9B45B">♠</span><div class="tx"><div class="name">Karten&shy;spiele</div><div class="sub">'+CLASSICKEYS.length+' Klassiker</div></div></button>';
+  h += '<button class="tile" data-act="newcustom"><span class="pip" style="background:var(--surface2);color:var(--muted)">+</span><div class="tx"><div class="name">Eigenes Spiel</div></div></button></div>';
   const recent = DB.matches.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
   if(recent.length) h += '<h2>Zuletzt gespielt</h2>';
   recent.forEach(r=>{
@@ -2315,7 +2308,7 @@ document.addEventListener("click", e=>{
   else if(act==="stattab"){ statTab=b.getAttribute("data-tab"); render(); }
   else if(act==="delmatch"){ if(confirm("Partie löschen?")){ DB.matches=DB.matches.filter(x=>x.id!==id); save(); render(); } }
   else if(act==="export") exportData();
-  else if(act==="hometab"){ DB.homeTab=b.getAttribute("data-v"); save(); render(); }
+  else if(act==="cards") go("cards");
   else if(act==="deck"){ DB.deck=b.getAttribute("data-v"); save(); render(); }
   else if(act==="briefdeck"){ briefDeck=b.getAttribute("data-v"); openBrief(id); }
   else if(act==="menu") openMenu(m);
