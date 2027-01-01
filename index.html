@@ -5,11 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#101215">
 <title>Punkteblock</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/* Hell oder dunkel schon vor dem ersten Bild festlegen, sonst blitzt es beim Start */
+function applyTheme(t){
+  const light = t==="light" || (t!=="dark" && matchMedia("(prefers-color-scheme: light)").matches);
+  const e=document.documentElement;
+  e.setAttribute("data-theme", light?"light":"dark"); e.style.colorScheme = light?"light":"dark";
+  document.querySelector('meta[name="theme-color"]').content = light?"#F3F1EC":"#101215";
+}
+try{ applyTheme((JSON.parse(localStorage.getItem("punkteblock.v1")||"{}")||{}).theme); }catch(e){ applyTheme("auto"); }
+</script>
 <style>
 :root{
   --bg:#101215;
@@ -20,6 +30,9 @@
   --muted:#949CA6;
   --danger:#FF6B5E;
   --accent:#38A3D1;
+  --accent-ink:#38A3D1;
+  --warn-ink:#FFB3AB;
+  --nav:#3FA9E0;
   --accent-dim:rgba(56,163,209,.16);
   --accent-line:rgba(56,163,209,.45);
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
@@ -29,6 +42,10 @@
      Bei "default" ist der Wert 0. Schon installierte Apps behalten die alte Einstellung,
      dort sitzt der Inhalt deshalb tiefer, unterhalb des Schleiers. */
   --oben:calc(env(safe-area-inset-top, 0px) * 1.6);
+}
+html[data-theme=light]{
+  --bg:#F3F1EC;--surface:#FFFFFF;--surface2:#E8E5DE;--line:#D6D1C7;--text:#15181C;--muted:#5B626B;
+  --danger:#C4372B;--warn-ink:#9E2A20;--nav:#12719F;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);overscroll-behavior-y:none}
@@ -105,7 +122,7 @@ h2:first-child{margin-top:2px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{padding:10px 14px;border-radius:999px;background:var(--surface2);font-size:15px;font-weight:550;border:1.5px solid transparent}
 .chip.on{background:var(--accent-dim);border-color:var(--accent-line);color:var(--text)}
-.chip .ord{font-family:var(--mono);font-size:11.5px;color:var(--accent);margin-right:6px;font-weight:700}
+.chip .ord{font-family:var(--mono);font-size:11.5px;color:var(--accent-ink);margin-right:6px;font-weight:700}
 
 /* Punktetabelle */
 .tablewrap{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface);-webkit-overflow-scrolling:touch}
@@ -117,7 +134,7 @@ table.score tbody tr:last-child td{border-bottom:none}
 table.score tfoot td{font-size:21px;font-weight:750;border-top:1px solid var(--line);border-bottom:none;padding:12px 11px}
 table.score.detail tfoot td{font-size:17px}
 table.score tfoot td:first-child,table.score.detail tfoot td:first-child{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
-td.lead{color:var(--accent)}
+td.lead{color:var(--accent-ink)}
 td.neg{color:var(--danger)}
 sup.mark{font-size:9.5px;color:var(--danger);margin-left:1px}
 tr.editable td{cursor:pointer}
@@ -125,7 +142,7 @@ tr.editable td{cursor:pointer}
 /* Spielertabelle: Spieler als Zeilen */
 table.score.pt th:first-child,table.score.pt td:first-child{min-width:74px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 table.score.pt td:first-child{color:var(--text);font-weight:600;font-size:14px}
-table.score.pt th.rcol{color:var(--accent);cursor:pointer}
+table.score.pt th.rcol{color:var(--accent-ink);cursor:pointer}
 table.score.pt .sumcol{position:sticky;right:0;background:var(--surface);font-size:17px;font-weight:750;border-left:1px solid var(--line)}
 table.score.pt th.sumcol{font-size:11.5px;font-weight:700;color:var(--muted)}
 table.score.pt tbody tr:last-child td{border-bottom:none}
@@ -143,7 +160,7 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .navbar{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom)}
 .navbar button{flex:1;max-width:160px;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
 .navbar button.on{color:var(--text)}
-.navbar button.on svg{stroke:#3FA9E0}
+.navbar button.on svg{stroke:var(--nav)}
 .navbar svg{width:24px;height:24px}
 
 /* Schnellstart, Mitspieler, Einstellungen, Menü */
@@ -157,13 +174,13 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .h2row .tiny{font-size:13px}
 .team{display:flex;flex-wrap:wrap;gap:8px}
 .person{display:inline-flex;align-items:center;gap:9px;padding:0 6px 0 14px;height:48px;border-radius:14px;background:var(--accent-dim);border:1.5px solid var(--accent-line);font-size:16px;font-weight:600}
-.person .ord{font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:700}
+.person .ord{font-family:var(--mono);font-size:12px;color:var(--accent-ink);font-weight:700}
 .person button{width:34px;height:40px;color:var(--muted);font-size:19px}
 .addperson{height:48px;padding:0 17px;border-radius:14px;border:1.5px dashed var(--line);font-weight:600;color:var(--text)}
 .opts{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
 .opt+.opt{border-top:1px solid var(--line)}
 .opt>button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:0 15px;text-align:left;font-size:15.5px}
-.opt>button .v{color:var(--accent);font-weight:650;text-align:right}
+.opt>button .v{color:var(--accent-ink);font-weight:650;text-align:right}
 .opt .chips{padding:0 13px 13px}
 .menurow{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;text-align:left;font-size:16.5px;font-weight:550;border-top:1px solid var(--line)}
 .menurow.first{border-top:none}
@@ -173,27 +190,28 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .pick button{min-height:50px;padding:0 13px;border-radius:13px;background:var(--surface2);border:1.5px solid transparent;text-align:left;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick button.on{background:var(--accent-dim);border-color:var(--accent-line)}
 .pick button.off{opacity:.35}
-.pick .ord{font-family:var(--mono);font-size:12px;color:var(--accent);margin-right:8px;font-weight:700}
+.pick .ord{font-family:var(--mono);font-size:12px;color:var(--accent-ink);margin-right:8px;font-weight:700}
 .winpick{display:grid;gap:8px}
 .winpick button{min-height:58px;border-radius:15px;background:var(--surface);border:1px solid var(--line);font-size:18px;font-weight:650}
 .winpick button:active{background:var(--accent-dim);border-color:var(--accent)}
 .facts{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
-.facts span{padding:7px 11px;border-radius:10px;background:var(--surface2);font-size:13.5px}
+.facts span{padding:7px 12px;border-radius:10px;background:var(--surface2);font-size:15px}
 /* Kurzregeln */
 .briefhead{position:sticky;top:-16px;z-index:2;background:var(--surface);display:flex;align-items:flex-start;gap:10px;margin:-16px 0 0;padding:16px 0 4px}
 .briefhead>div{flex:1}
 .briefhead .sub{margin-bottom:4px}
 .closex{flex:0 0 auto;width:44px;height:44px;margin:-6px -4px 0 0;border-radius:12px;background:var(--surface2);display:flex;align-items:center;justify-content:center}
 .closex svg{width:18px;height:18px;stroke:var(--text);stroke-width:2.4;stroke-linecap:round}
-.brief h4{font-size:11.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);margin:16px 0 7px;font-weight:700}
+.brief h4{font-size:11.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent-ink);margin:16px 0 7px;font-weight:700}
 .brief h4:first-child{margin-top:4px}
 .brief ul{list-style:none;margin:0;padding:0}
 .brief li{display:flex;gap:9px;font-size:14.5px;line-height:1.45;padding:4px 0}
 .brief li .bk{flex:0 0 auto;width:17px;font-family:var(--mono);font-size:12px;color:var(--muted);padding-top:3px}
 .brief li b{font-weight:650}
 .brief .either{background:var(--surface2);border-radius:12px;padding:10px 12px;margin-bottom:7px}
-.brief .either .tag{padding:0;background:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;display:block;margin-bottom:3px}
+.brief .either .tag{padding:0;background:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);font-weight:700;display:block;margin-bottom:3px}
 .brief .art{background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:13px 12px;margin:11px 0 3px}
+html[data-theme=light] .brief .art{--bg:#101215;--surface:#191C22;--surface2:#232830;--line:#2F353E;--text:#F3F1EC;--muted:#949CA6;--accent-ink:var(--accent);color:var(--text)}
 .brief .art svg{display:block;width:100%;height:auto}
 .brief .note{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:9px}
 
@@ -210,19 +228,67 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .ordrow .mv{width:38px;height:34px;border-radius:9px;background:var(--surface);font-size:15px}
 .ordrow.dealer{box-shadow:inset 3px 0 0 var(--accent)}
 
-/* Fortschritt */
-.progress{margin-top:12px}
-.progress .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
-.progress .barbg{height:5px;border-radius:3px;background:var(--surface2);overflow:hidden}
-.progress .barfill{height:100%;background:var(--accent);border-radius:3px;transition:width .35s ease}
+/* Punktetafel: --n Leute, --d Stellen der längsten Zahl */
+.pdot{display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.45em;vertical-align:.04em;flex:0 0 auto}
+.board{--rh:clamp(70px,calc((100vh - 290px)/var(--n)),150px);--fs:min(calc(var(--rh)*.6),calc(50vw/(var(--d)*.62)));display:grid;gap:8px}
+.seat{position:relative;display:flex;align-items:center;gap:12px;min-height:var(--rh);padding:8px 16px 8px 22px;border-radius:18px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.seat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:9px;background:var(--pc)}
+.seat.first{border-color:var(--pc);background:linear-gradient(0deg,color-mix(in srgb,var(--pc) 24%,transparent),color-mix(in srgb,var(--pc) 24%,transparent)),var(--surface)}
+.sw{flex:1;min-width:0}
+.sn{font-size:clamp(19px,calc(var(--rh)*.2),27px);font-weight:700;line-height:1.15;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss{font-size:16px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss b{color:var(--text);font-weight:700}
+.sv{font-size:var(--fs);line-height:1;font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.sb{position:absolute;left:9px;right:0;bottom:0;height:5px;background:var(--surface2)}
+.sb i,.stat .sb i{display:block;height:100%;background:var(--pc)}
+.board.act{--rh:clamp(84px,calc((100vh - 290px)/var(--n)),140px);--fs:min(calc(var(--rh)*.55),calc(36vw/(var(--d)*.62)))}
+.sx{display:flex;flex-direction:column;gap:6px;align-self:stretch}
+.sx .btn{width:52px;height:44px;padding:0;font-size:23px;flex:1}
+.sx .btn.outline{flex:0 0 34px;height:34px;font-size:17px}
+.board.many{grid-template-columns:1fr 1fr;--rh:clamp(92px,calc((100vh - 300px)/4),150px);--fs:min(calc(var(--rh)*.44),calc(36vw/(var(--d)*.62)))}
+.board.many .seat{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:6px 10px 8px 20px}
+.board.many .sw{flex:none;max-width:100%}
+.board.many .sn{font-size:18px}
+.board.many .ss{font-size:14px;margin-top:1px}
+.board.duo{grid-template-columns:1fr 1fr;--rh:118px;--fs:min(62px,calc(34vw/(var(--d)*.62)));margin-bottom:12px}
+.board.duo .seat{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.board.duo .sw{flex:none;max-width:100%}
+.board.duo .ss{display:none}
+@media (orientation:landscape) and (max-height:520px){
+  body.play .wrap,body.play .topinner{max-width:none}
+  .board:not(.duo){grid-template-columns:repeat(auto-fit,minmax(170px,1fr));--rh:150px;--fs:min(70px,calc(120px/(var(--d)*.62)))}
+  .board:not(.duo) .seat{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+  .board:not(.duo) .sw{flex:none;max-width:100%}
+  .sx{position:absolute;right:10px;bottom:10px}
+}
+/* Statistik */
+.stat{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;padding:11px 15px 15px;--b:0}
+.stat+.stat{border-top:1px solid var(--line)}
+.stat b{font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat .sq{grid-row:1/3;grid-column:2;font-size:29px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat .sq small{font-size:16px;color:var(--muted);margin-left:2px}
+.stat .sg{font-size:13.5px;color:var(--muted)}
+.stat .sb{left:0}
+.opt table.score{border-top:1px solid var(--line)}
+/* Personen */
+.who3{width:100%;text-align:left}
+.who3 .pdot{width:20px;height:20px;margin:0}
+.who3 .g,.who3 .d{display:block}
+.who3 .g{font-size:16.5px}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0 6px}
+.swatches button{height:44px;border-radius:13px;border:3px solid transparent}
+.swatches button.on{border-color:var(--text)}
+/* Hinweis mit Rückgängig */
+#toast{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center;pointer-events:none;padding:0 var(--pad)}
+#toast.up{bottom:calc(84px + env(safe-area-inset-bottom))}
+#toast>div{pointer-events:auto;display:flex;align-items:center;gap:8px;max-width:440px;width:100%;background:var(--text);color:var(--bg);border-radius:14px;padding:5px 6px 5px 16px;font-size:15px;box-shadow:0 8px 26px rgba(0,0,0,.3)}
+#toast span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast button{padding:10px 12px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 
-/* Spielerkarten (Tally) */
+/* Spielerkarten (Serie) */
 .pcard{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:8px}
 .pcard.leader{border-color:var(--accent-line);background:linear-gradient(90deg,var(--accent-dim),var(--surface) 60%)}
 .pcard .who{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.pcard .btn.small{width:46px;height:46px;padding:0;font-size:21px;flex:0 0 auto}
-.pcard .last{font-size:12px;color:var(--muted);font-family:var(--mono);margin-top:1px}
-.pcard .n{font-family:var(--mono);font-size:29px;font-weight:750;min-width:62px;text-align:right}
 
 /* Sheet + Keypad */
 .sheetbg{position:fixed;inset:0;background:rgba(6,7,9,.6);z-index:60;display:flex;align-items:flex-end;justify-content:center}
@@ -243,7 +309,7 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .fieldchip .fl{font-size:11px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
 .fieldchip .fv{font-family:var(--mono);font-size:17px;font-weight:700}
 .fieldchip.on{border-color:var(--accent);background:var(--accent-dim)}
-.fieldchip.done .fv{color:var(--accent)}
+.fieldchip.done .fv{color:var(--accent-ink)}
 
 .readout{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-bottom:11px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:62px}
 .readout .expr{font-family:var(--mono);font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
@@ -287,8 +353,8 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .readout .val.sel{background:var(--accent-dim);border-radius:7px;padding:0 7px;margin-right:-7px}
 
 .padsum{background:var(--accent-dim);border:1px solid var(--accent-line);border-radius:11px;padding:8px 12px;font-size:13.5px;margin-bottom:10px}
-.padsum.bad{background:rgba(255,107,94,.12);border-color:rgba(255,107,94,.35);color:#FFB3AB}
-.warn{background:rgba(255,107,94,.12);border:1px solid rgba(255,107,94,.35);color:#FFB3AB;border-radius:12px;padding:9px 12px;font-size:13px;margin-bottom:10px}
+.padsum.bad{background:rgba(255,107,94,.12);border-color:rgba(255,107,94,.35);color:var(--warn-ink)}
+.warn{background:rgba(255,107,94,.12);border:1px solid rgba(255,107,94,.35);color:var(--warn-ink);border-radius:12px;padding:9px 12px;font-size:13px;margin-bottom:10px}
 .info{background:var(--surface);border:1px dashed var(--line);border-radius:13px;padding:11px 13px;font-size:12.5px;color:var(--muted);margin-top:12px}
 .info b{color:var(--text)}
 .banner{background:var(--accent-dim);border:1px solid var(--accent-line);border-radius:13px;padding:11px 13px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13.5px}
@@ -312,7 +378,7 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .result{text-align:center;padding:30px 14px 22px}
 .result .lbl{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .result .who{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:5px 0 3px}
-.result .pts{font-family:var(--mono);font-size:16px;color:var(--accent)}
+.result .pts{font-family:var(--mono);font-size:16px;color:var(--accent-ink)}
 
 textarea{display:block;width:100%;border:1px solid var(--line);resize:vertical;font:inherit;color:inherit;line-height:1.45}
 input[type=text],textarea{width:100%;padding:12px 13px;border-radius:12px;background:var(--surface2);font-size:16px}
@@ -325,14 +391,21 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);
 <div class="wrap" id="app"></div>
 <div id="bar"></div>
 <div id="sheetroot"></div>
+<div id="toast" role="status"></div>
 <script>
-const APP_VERSION = "3.1.0";
+const APP_VERSION = "3.2.0";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
 let memoryOnly = false, updateReady = null;
 let DB = { v:2, players:[], matches:[], current:null, templates:[], notes:{}, lastExport:null, snooze:null };
 
+/* Jede Person hat eine feste Farbe, neue bekommen die am seltensten vergebene */
+const PCOLORS = ["#4C9BE8","#F2713F","#3FB573","#E85D9B","#F0B429","#9A74E8","#2FB7B7","#E5484D","#8FBF3F","#C98250","#6B7FD7","#8A93A0"];
+function nextColor(list){
+  const n=c=>list.filter(p=>p.color===c).length;
+  return PCOLORS.reduce((a,c)=> n(c)<n(a) ? c : a);
+}
 function migrate(d){
   d = d || {};
   d.players = Array.isArray(d.players) ? d.players : [];
@@ -351,6 +424,8 @@ function migrate(d){
   d.templates = Array.isArray(d.templates) ? d.templates : [];
   delete d.homeTab;
   d.deck = ["fr","by"].includes(d.deck) ? d.deck : "all";
+  d.theme = ["light","dark"].includes(d.theme) ? d.theme : "auto";
+  d.players.forEach(p=>{ if(!p.color) p.color=nextColor(d.players); });
   d.notes = (d.notes && typeof d.notes==="object") ? d.notes : {};
   d.lastExport = d.lastExport || null;
   d.snooze = d.snooze || null;
@@ -913,6 +988,8 @@ function playerName(id){
   for(const m of DB.matches){ if(m.names && m.names[id]) return m.names[id]; }
   return "?";
 }
+function playerColor(id){ const p=DB.players.find(p=>p.id===id); return p&&p.color || "#8A93A0"; }
+function pdot(id){ return '<i class="pdot" style="background:'+playerColor(id)+'"></i>'; }
 function fmtDate(iso){ return new Date(iso).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit"}); }
 function toInt(v){ const n=parseInt(String(v).replace(",","."),10); return isNaN(n)?0:n; }
 function setAccent(hex){
@@ -920,6 +997,13 @@ function setAccent(hex){
   const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);
   const s=document.documentElement.style;
   s.setProperty("--accent",h);
+  // Als Schriftfarbe auf hellem Grund abdunkeln, bis sie gut lesbar ist
+  let k=1;
+  if(document.documentElement.getAttribute("data-theme")==="light"){
+    const lum=f=>[r,g,b].reduce((a,c,i)=>{ const x=c*f/255; return a+(x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4))*[.2126,.7152,.0722][i]; },0);
+    while(k>.2 && .87/(lum(k)+.05)<4.6) k-=.04;
+  }
+  s.setProperty("--accent-ink","rgb("+[r,g,b].map(c=>Math.round(c*k)).join(",")+")");
   s.setProperty("--accent-dim","rgba("+r+","+g+","+b+",.16)");
   s.setProperty("--accent-line","rgba("+r+","+g+","+b+",.45)");
 }
@@ -996,6 +1080,7 @@ function flip7Points(e){
 }
 
 /* ============ Tastenfeld ============ */
+function dotFor(f){ const id=String(f.key).split(":")[0]; return DB.players.some(p=>p.id===id) ? pdot(id) : ""; }
 const Pad = {
   cfg:null, idx:0, st:{}, err:"", fresh:null, touched:{}, start:"",
   open(cfg){
@@ -1075,7 +1160,7 @@ const Pad = {
       c.fields.forEach((x,i)=>{
         const v = this.valueOf(x.key);
         const shown = !this.filled(x.key) ? "–" : this.layoutOf(x)==="pick" ? (x.options.find(o=>o.v===v)||{}).label : v;
-        h += '<button class="fieldchip'+(i===this.idx?" on":"")+(this.filled(x.key)?" done":"")+'" data-jump="'+i+'"><span class="fl">'+esc(x.label)+'</span><span class="fv">'+esc(String(shown))+'</span>'+(x.sub?'<span class="fl">'+esc(x.sub)+'</span>':'')+'</button>';
+        h += '<button class="fieldchip'+(i===this.idx?" on":"")+(this.filled(x.key)?" done":"")+'" data-jump="'+i+'"><span class="fl">'+dotFor(x)+esc(x.label)+'</span><span class="fv">'+esc(String(shown))+'</span>'+(x.sub?'<span class="fl">'+esc(x.sub)+'</span>':'')+'</button>';
       });
       h += '</div>';
     }
@@ -1086,7 +1171,7 @@ const Pad = {
 
     /* Ein Feld für alles: 1 oben links wie beim Telefon, 0 unten in der Mitte, daneben immer Löschen.
        Was ein Spiel zusätzlich braucht, hängt darunter oder sitzt links neben der 0. */
-    const readout = (note, val, cls)=>'<div class="readout"><div class="who2"><b>'+esc(f.label)+'</b><span>'+esc(note||f.sub||"")+'</span></div>'+(val===null?'':'<span class="val'+(cls||"")+'">'+val+'</span>')+'</div>';
+    const readout = (note, val, cls)=>'<div class="readout"><div class="who2"><b>'+dotFor(f)+esc(f.label)+'</b><span>'+esc(note||f.sub||"")+'</span></div>'+(val===null?'':'<span class="val'+(cls||"")+'">'+val+'</span>')+'</div>';
     const pad = (key, left)=>'<div class="keys c3">'+[1,2,3,4,5,6,7,8,9].map(key).join("")+(left||'<span></span>')+key(0)+'<button class="key fn sym" data-act="back" aria-label="Löschen">⌫</button></div>';
     const s = this.st[f.key];
     let side = "";
@@ -1252,6 +1337,7 @@ function go(v,a){ if(v!=="play") tableOpen=false; view=v; viewArg=a||null; windo
 function render(){
   const app=document.getElementById("app"), bar=document.getElementById("bar");
   const back=document.getElementById("tback"), title=document.getElementById("ttitle");
+  document.body.classList.toggle("play", view==="play");
   const isTab = ["home","stats","players","data"].includes(view);
   back.hidden = isTab;
   document.getElementById("tmenu").hidden = view!=="play";
@@ -1348,7 +1434,7 @@ function openPick(){
   let h='<div class="briefhead"><div><h3>Wer spielt mit</h3><div class="sub">'+people(g)+'</div></div>'+closeX()+'</div>';
   if(DB.players.length) h+='<div class="pick">'+sortedPlayers().map(p=>{
     const i=setup.sel.indexOf(p.id);
-    return '<button class="'+(i>=0?"on":full?"off":"")+'" data-act="togglep" data-id="'+p.id+'">'+(i>=0?'<span class="ord">'+(i+1)+'</span>':'')+esc(p.name)+'</button>';
+    return '<button class="'+(i>=0?"on":full?"off":"")+'" data-act="togglep" data-id="'+p.id+'">'+(i>=0?'<span class="ord">'+(i+1)+'</span>':'')+pdot(p.id)+esc(p.name)+'</button>';
   }).join("")+'</div>';
   h+='<div class="row"><input type="text" id="newname" placeholder="Neuer Name" maxlength="18"><button class="btn small" style="height:48px" data-act="addplayer">Dazu</button></div>';
   h+='<div class="btnrow"><button class="btn accent" data-act="closebrief">Fertig</button></div>';
@@ -1369,7 +1455,7 @@ function optRow(k, label, value, chips){
 function viewSetup(){
   const g=def(setup.game);
   let h='<div class="h2row"><h2>Wer spielt mit</h2><span class="tiny">'+people(g)+(setup.game==="wizard"&&setup.sel.length>=3?", "+wizardRounds(setup.sel.length)+" Runden":"")+'</span></div><div class="team">';
-  setup.sel.forEach((id,i)=> h+='<span class="person"><span class="ord">'+(i+1)+'</span>'+esc(playerName(id))+'<button data-act="togglep" data-id="'+id+'" aria-label="'+esc(playerName(id))+' entfernen">×</button></span>');
+  setup.sel.forEach((id,i)=> h+='<span class="person"><span class="ord">'+(i+1)+'</span>'+pdot(id)+esc(playerName(id))+'<button data-act="togglep" data-id="'+id+'" aria-label="'+esc(playerName(id))+' entfernen">×</button></span>');
   if(setup.sel.length<g.max) h+='<button class="addperson" data-act="pick">+ '+(setup.sel.length?"Person":"Leute auswählen")+'</button>';
   h+='</div>';
   let o='';
@@ -1401,7 +1487,7 @@ function barSetup(){
 }
 function addPlayer(inp){
   const name=(inp.value||"").trim(); if(!name) return;
-  const p={id:uid(),name}; DB.players.push(p);
+  const p={id:uid(),name,color:nextColor(DB.players)}; DB.players.push(p);
   if(view==="setup" && setup.sel.length < def(setup.game).max) setup.sel.push(p.id);
   save(); render();
   if(view==="setup") openPick();
@@ -1412,6 +1498,7 @@ function optsFrom(r, gk){
   return {target:o.target===undefined?def(gk).target:o.target, bidRule:o.bidRule||"nomatch", bestOf:o.bestOf||1, doubling:o.doubling!==false};
 }
 function startMatch(){
+  hideToast();
   const g=def(setup.game), names={};
   setup.sel.forEach(id=>names[id]=playerName(id));
   const m={id:uid(),game:setup.game,mode:g.mode,date:new Date().toISOString(),
@@ -1423,6 +1510,7 @@ function startMatch(){
   DB.current=m; save(); go("play");
 }
 function finishMatch(m,opts){
+  hideToast();
   opts=opts||{};
   const rec={id:m.id,game:m.game,mode:m.mode,date:m.date,endDate:new Date().toISOString(),
     playerIds:m.playerIds.slice(),names:m.names,
@@ -1441,8 +1529,8 @@ function viewResult(r){
   h+='</div>';
   if(r.mode!=="winner"){
     const order=r.playerIds.slice().sort((a,b)=> g.dir==="low"?r.totals[a]-r.totals[b]:r.totals[b]-r.totals[a]);
-    h+='<div class="tablewrap"><table class="score"><tbody>';
-    order.forEach((id,i)=> h+='<tr><td>'+(i+1)+'. '+esc(playerName(id))+'</td><td class="'+(r.winnerIds.includes(id)?"lead":"")+'">'+r.totals[id]+'</td></tr>');
+    h+='<div class="tablewrap"><table class="score pt"><tbody>';
+    order.forEach((id,i)=> h+='<tr><td>'+(i+1)+'. '+pdot(id)+esc(playerName(id))+'</td><td class="'+(r.winnerIds.includes(id)?"lead":"")+'">'+r.totals[id]+'</td></tr>');
     h+='</tbody></table></div>';
   }
   h+=matchDetail(r,g);
@@ -1527,30 +1615,38 @@ function barPlay(m){
   if(m.mode==="categories"||m.mode==="formula") return '<button class="btn accent" data-act="finish">Wertung abschließen</button>';
   return "";
 }
-let tableOpen=false;
+let tableOpen=false, statOpen=null, histAll=false;
 function shortName(n){ return n.length>11 ? n.slice(0,10)+"\u2026" : n; }
-function roundCols(m){
-  const n=m.rounds.length;
-  if(n<=2 || tableOpen) return m.rounds.map((r,i)=>i);
-  return [n-2,n-1];
-}
 function scoreTable(m,g,cellFn){
-  const t=totalsFor(m), lead=aheadOf(m), cols=roundCols(m);
-  let h='<div class="tablewrap"><table class="score pt"><thead><tr><th>Spieler</th>';
-  cols.forEach(i=> h+='<th class="rcol" data-act="editround" data-i="'+i+'">R'+(i+1)+'</th>');
-  if(!cols.length) h+='<th>&nbsp;</th>';
+  if(!m.rounds.length) return "";
+  let h='<div class="btnrow"><button class="btn outline small" data-act="toggletable">'+(tableOpen?"Runden ausblenden":"Alle Runden ansehen")+'</button></div>';
+  if(!tableOpen) return h;
+  const t=totalsFor(m), lead=aheadOf(m);
+  h+='<div class="tablewrap" style="margin-top:10px"><table class="score pt"><thead><tr><th>Name</th>';
+  m.rounds.forEach((r,i)=> h+='<th class="rcol" data-act="editround" data-i="'+i+'">R'+(i+1)+'</th>');
   h+='<th class="sumcol">Ges.</th></tr></thead><tbody>';
   m.playerIds.forEach(id=>{
-    h+='<tr><td>'+esc(shortName(playerName(id)))+'</td>';
-    if(!cols.length) h+='<td style="color:var(--muted)">\u2013</td>';
-    cols.forEach(i=> h+=cellFn(m.rounds[i],id));
+    h+='<tr><td>'+pdot(id)+esc(shortName(playerName(id)))+'</td>';
+    m.rounds.forEach(r=> h+=cellFn(r,id));
     h+='<td class="sumcol'+(lead.includes(id)?" lead":"")+'">'+t[id]+'</td></tr>';
   });
-  h+='</tbody></table></div>';
-  if(m.rounds.length>2)
-    h+='<div class="btnrow"><button class="btn outline small" data-act="toggletable">'+(tableOpen?"Nur die letzten Runden":"Alle "+m.rounds.length+" Runden zeigen")+'</button></div>';
-  return h;
+  return h+'</tbody></table></div>';
 }
+/* Große Punktetafel, lesbar wenn das Handy auf dem Tisch liegt. Die Zeilen füllen den Bildschirm. */
+function board(m, subFn, btnFn, cls){
+  const t=totalsFor(m), lead=aheadOf(m), n=m.playerIds.length, tgt=m.mode==="rounds"?targetOf(m):0;
+  const low=def(m.game).dir==="low", vals=m.playerIds.map(id=>t[id]), level=new Set(vals).size<2;
+  const d=Math.max(2,...vals.map(v=>String(v).length));
+  let h='<div class="board'+(cls?" "+cls:n>6?" many":"")+'" style="--n:'+n+';--d:'+d+'">';
+  m.playerIds.forEach(id=>{
+    const place=1+vals.filter(v=>low?v<t[id]:v>t[id]).length, sub=subFn?subFn(id):"";
+    h+='<div class="seat'+(lead.includes(id)?" first":"")+'" style="--pc:'+playerColor(id)+'"><div class="sw"><div class="sn">'+esc(playerName(id))+'</div><div class="ss">'+(level?"":'<b>'+place+'.</b> ')+sub+'</div></div><div class="sv">'+(t[id]<0?"−"+(-t[id]):t[id])+'</div>'+(btnFn?btnFn(id):"");
+    if(tgt) h+='<div class="sb"><i style="width:'+Math.max(0,Math.min(100,t[id]/tgt*100))+'%"></i></div>';
+    h+='</div>';
+  });
+  return h+'</div>';
+}
+function signed(v){ return v>0?"+"+v:v<0?"−"+(-v):"0"; }
 /* Alles Seltene steckt im Menü oben rechts */
 function openMenu(m){
   const g=def(m.game), n=m.rounds.length, rows=[];
@@ -1563,22 +1659,19 @@ function openMenu(m){
   openSheet(h+'</div>');
 }
 function roundsView(m,g){
-  let h = scoreTable(m,g,(r,id)=>{
+  const last=m.rounds[m.rounds.length-1], tgt=targetOf(m);
+  let h='<div class="facts"><span>Runde <b>'+(m.rounds.length+1)+'</b></span>'+(tgt?'<span>Gespielt wird bis <b>'+tgt+'</b></span>':'')+'</div>';
+  h+=board(m, id=> last ? "zuletzt "+signed(last.final[id]||0)+(last.doubled===id?" (verdoppelt)":"") : "");
+  return h+scoreTable(m,g,(r,id)=>{
     const v=r&&r.final?r.final[id]:undefined;
     return '<td class="'+(v<0?"neg":"")+'">'+(v===undefined?"–":v)+(r&&r.doubled===id?'<sup class="mark">×2</sup>':'')+'</td>';
   });
-  const t=totalsFor(m), vals=m.playerIds.map(id=>t[id]);
-  const tgt=targetOf(m);
-  if(tgt){
-    const far=Math.max(...vals,0), pct=Math.min(100,Math.round(far/tgt*100));
-    const front=m.playerIds.filter(id=>t[id]===far).map(playerName).join(" und ");
-    h+='<div class="progress"><div class="lbl"><span>'+(far>0?esc(front)+' noch '+Math.max(0,tgt-far)+' bis zum Ende':'Gespielt wird bis '+tgt)+'</span><span>'+far+' / '+tgt+'</span></div><div class="barbg"><div class="barfill" style="width:'+pct+'%"></div></div></div>';
-  }
-  return h;
 }
 function wizardView(m,g){
   const nr=Math.min(m.rounds.length+1,m.maxRounds);
-  let h='<div class="facts"><span>Runde <b>'+nr+'</b> von '+m.maxRounds+'</span><span>Geber: <b>'+esc(playerName(dealerOf(m,nr)))+'</b></span>'+(m.pending&&m.pending.nr===nr?'<span>Ansagen stehen</span>':'')+'</div>';
+  let h='<div class="facts"><span>Runde <b>'+nr+'</b> von '+m.maxRounds+'</span><span>Geber: <b>'+esc(playerName(dealerOf(m,nr)))+'</b></span>'+'</div>';
+  const last=m.rounds[m.rounds.length-1], pend=m.pending&&m.pending.nr===nr?m.pending.bids:null;
+  h += board(m, id=> pend ? "sagt <b>"+pend[id]+"</b> an" : last ? "zuletzt "+signed(last.final[id]||0) : "");
   h += scoreTable(m,g,(r,id)=>{
     const v=r&&r.final?r.final[id]:undefined, b=r&&r.bids?r.bids[id]:undefined, st=r&&r.tricks?r.tricks[id]:undefined;
     return '<td class="'+(v<0?"neg":"")+'">'+(v===undefined?"–":v)+'<sup class="mark" style="color:var(--muted)">'+(b===undefined?"":b+"/"+st)+'</sup></td>';
@@ -1586,28 +1679,20 @@ function wizardView(m,g){
   return h;
 }
 function tallyView(m,g){
-  const t=totalsFor(m), lead=aheadOf(m);
-  let h="";
-  m.playerIds.forEach(id=>{
-    const l=m.tally[id]||[];
-    h+='<div class="pcard'+(lead.includes(id)?" leader":"")+'"><div class="who">'+esc(playerName(id))+'<div class="last">'+(l.length?"zuletzt +"+l[l.length-1]:"noch nichts")+'</div></div><div class="n">'+t[id]+'</div>'+
-      '<button class="btn small accent" data-act="tallyadd" data-id="'+id+'">+</button>'+
-      '<button class="btn small outline" data-act="tallyundo" data-id="'+id+'"'+(l.length?"":" disabled")+'>↶</button></div>';
-  });
-  h+='<div class="btnrow"><button class="btn outline small" data-act="tallyall">Reihum ab '+esc(playerName(m.playerIds[0]))+'</button></div>';
-  return h;
+  return board(m, id=>{ const l=m.tally[id]||[]; return l.length?"zuletzt +"+l[l.length-1]:"noch nichts"; },
+    id=>'<div class="sx"><button class="btn accent" data-act="tallyadd" data-id="'+id+'" aria-label="Punkte für '+esc(playerName(id))+'">+</button><button class="btn outline" data-act="tallyundo" data-id="'+id+'" aria-label="Letzten Eintrag zurücknehmen"'+((m.tally[id]||[]).length?"":" disabled")+'>↶</button></div>', "act")+
+    '<div class="btnrow"><button class="btn outline small" data-act="tallyall">Alle der Reihe nach eintragen</button></div>';
 }
 function catsView(m,g){
-  const t=totalsFor(m);
   const [a,b]=m.playerIds;
-  let h='<div class="tablewrap"><table class="score"><thead><tr><th>Kategorie</th><th>'+esc(playerName(a))+'</th><th>'+esc(playerName(b))+'</th></tr></thead><tbody>';
+  let h=board(m,null,null,"duo")+'<div class="tablewrap"><table class="score"><thead><tr><th>Kategorie</th><th>'+esc(playerName(a))+'</th><th>'+esc(playerName(b))+'</th></tr></thead><tbody>';
   g.cats.forEach((cat,i)=>{
     const tagTxt = cat.div3 ? " ÷3" : (cat.mult ? " ×"+cat.mult : "");
     h+='<tr class="editable'+(cat.noscore?" noscore":"")+'" data-act="editcat" data-i="'+i+'"><td>'+esc(cat.label)+tagTxt+'</td>';
     [a,b].forEach(id=>{ const v=(m.cats[id]||{})[cat.k]; h+='<td'+(cat.noscore?' style="color:var(--muted)"':'')+'>'+(v===undefined||v===""?"–":v)+'</td>'; });
     h+='</tr>';
   });
-  h+='</tbody><tfoot><tr><td>Summe</td><td>'+t[a]+'</td><td>'+t[b]+'</td></tr></tfoot></table></div>';
+  h+='</tbody></table></div>';
   if(g.instant){
     h+='<h2>Sofortsieg</h2><div class="chips">';
     m.playerIds.forEach(id=>{
@@ -1619,11 +1704,10 @@ function catsView(m,g){
   return h;
 }
 function formulaView(m,g){
-  const t=totalsFor(m);
-  let h="";
+  let h=board(m,null,null,"duo");
   m.playerIds.forEach(id=>{
     const f=m.formula[id]||{};
-    h+='<div class="card"><div class="row between" style="margin-bottom:10px"><b>'+esc(playerName(id))+'</b><span class="num" style="font-size:27px;font-weight:750">'+t[id]+'</span></div>'+
+    h+='<div class="card"><div style="margin-bottom:10px;font-size:17px;font-weight:700">'+pdot(id)+esc(playerName(id))+'</div>'+
       '<div class="row" style="gap:8px"><button class="btn small outline" style="flex:1" data-act="editformula" data-i="'+(m.playerIds.indexOf(id)*2)+'">Knöpfe '+(f.buttons||0)+'</button>'+
       '<button class="btn small outline" style="flex:1" data-act="editformula" data-i="'+(m.playerIds.indexOf(id)*2+1)+'">Lücken '+(f.empty||0)+'</button></div>'+
       '<div class="chips" style="margin-top:8px"><button class="chip'+(f.bonus?" on":"")+'" data-act="togglebonus" data-id="'+id+'">Bonusplättchen +7</button></div></div>';
@@ -1644,13 +1728,13 @@ function winnerView(m,g){
     h+='<div class="tiny" style="margin-bottom:9px">Best of '+n+' · '+needWins(m)+' Siege nötig · Spiel '+Math.min(games.length+1,n)+'</div>';
     m.playerIds.forEach(id=>{
       const w=winCount(m,id);
-      h+='<div class="pcard'+(w>=needWins(m)?" leader":"")+'"><div class="who">'+esc(playerName(id))+'</div><div class="serie" style="margin:0">';
+      h+='<div class="pcard'+(w>=needWins(m)?" leader":"")+'"><div class="who">'+pdot(id)+esc(playerName(id))+'</div><div class="serie" style="margin:0">';
       for(let i=0;i<needWins(m);i++) h+='<span class="pip-dot'+(i<w?" on":"")+'">'+(i<w?"✓":"")+'</span>';
       h+='</div></div>';
     });
   }
   h+='<h2>'+(g.loser?"Wer ist der "+g.loser:n>1?"Wer hat dieses Spiel gewonnen":"Wer hat gewonnen")+'</h2><div class="winpick">';
-  m.playerIds.forEach(id=>h+='<button data-act="setwinner" data-id="'+id+'">'+esc(playerName(id))+'</button>');
+  m.playerIds.forEach(id=>h+='<button data-act="setwinner" data-id="'+id+'">'+pdot(id)+esc(playerName(id))+'</button>');
   h+='</div>';
   return h;
 }
@@ -1798,6 +1882,7 @@ function openWizardTricks(m, editIdx, nr, order, bids, old){
   });
 }
 function putRound(m, editIdx, r){
+  hideToast();
   if(editIdx!==null && editIdx!==undefined) m.rounds[editIdx]=r; else m.rounds.push(r);
   save(); render();
   if(editIdx===null||editIdx===undefined) maybeEnd(m);
@@ -1913,22 +1998,28 @@ function viewStats(){
     }
   }));
   const ids=Object.keys(st).sort((a,b)=>(st[b].w/st[b].n)-(st[a].w/st[a].n));
-  h+='<div class="tablewrap"><table class="score"><thead><tr><th>Spieler</th><th>Partien</th><th>Siege</th><th>Quote</th>'+(statTab!=="all"?'<th>Ø</th><th>Best</th>':'')+'</tr></thead><tbody>';
+  h+='<div class="opts">';
   ids.forEach(id=>{
-    const s=st[id];
-    h+='<tr><td>'+esc(playerName(id))+'</td><td>'+s.n+'</td><td>'+s.w+'</td><td>'+Math.round(s.w/s.n*100)+'%</td>';
-    if(statTab!=="all") h+='<td>'+(s.cnt?Math.round(s.sum/s.cnt):"–")+'</td><td class="lead">'+(s.best===null?"–":s.best)+'</td>';
-    h+='</tr>';
+    const s=st[id], q=Math.round(s.w/s.n*100);
+    h+='<div class="stat" style="--pc:'+playerColor(id)+'"><b>'+esc(playerName(id))+'</b><span class="sq">'+q+'<small>%</small></span><span class="sg">'+s.w+' von '+s.n+' gewonnen</span><div class="sb"><i style="width:'+q+'%"></i></div></div>';
   });
-  h+='</tbody></table></div>';
-  h+=streakBlock(rel, ids);
-  h+=headToHead(rel);
+  h+='</div>';
+  const fold=(k,label,body)=> body ? '<div class="opt"><button data-act="statopen" data-k="'+k+'" aria-expanded="'+(statOpen===k)+'"><span>'+label+'</span><span class="v">'+(statOpen===k?"▴":"▾")+'</span></button>'+(statOpen===k?body:"")+'</div>' : "";
+  let pts="";
+  if(statTab!=="all" && ids.some(id=>st[id].cnt&&def(statTab).mode!=="winner")){
+    pts='<table class="score pt"><thead><tr><th>Name</th><th>Schnitt</th><th>Bestwert</th></tr></thead><tbody>'+
+      ids.map(id=>'<tr><td>'+pdot(id)+esc(playerName(id))+'</td><td>'+(st[id].cnt?Math.round(st[id].sum/st[id].cnt):"–")+'</td><td>'+(st[id].best===null?"–":st[id].best)+'</td></tr>').join("")+'</tbody></table>';
+  }
+  const folds=fold("pts","Punkte",pts)+fold("streak","Siegesserien",streakBlock(rel, ids))+fold("h2h","Direktvergleich",headToHead(rel));
+  if(folds) h+='<div class="opts" style="margin-top:10px">'+folds+'</div>';
   h+='<h2>Alle Partien</h2>';
-  rel.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
+  const sorted=rel.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  (histAll?sorted:sorted.slice(0,10)).forEach(r=>{
     const g=def(r.game);
     const sc=(r.totals&&r.winnerIds[0]!==undefined&&r.totals[r.winnerIds[0]]!==undefined)?" · "+r.totals[r.winnerIds[0]]:"";
     h+='<div class="hist"><span class="dot" style="background:'+g.accent+'"></span><div class="txt" data-act="openmatch" data-id="'+r.id+'"><div class="g">'+esc(g.name)+'</div><div class="d">'+fmtDate(r.date)+' · '+esc(r.winnerIds.map(playerName).join(" und "))+esc(sc)+'</div></div><button class="x" data-act="delmatch" data-id="'+r.id+'" aria-label="Partie löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></button></div>';
   });
+  if(!histAll && sorted.length>10) h+='<div class="btnrow"><button class="btn outline" data-act="histall">Alle '+sorted.length+' zeigen</button></div>';
   return h;
 }
 function streakBlock(rel, ids){
@@ -1943,9 +2034,9 @@ function streakBlock(rel, ids){
     return {id, cur, best, played};
   }).filter(r=>r.best>0).sort((a,b)=>b.best-a.best||b.cur-a.cur);
   if(!rows.length) return "";
-  let h='<h2>Serien</h2><div class="tablewrap"><table class="score"><thead><tr><th>Spieler</th><th>Längste</th><th>Aktuell</th></tr></thead><tbody>';
-  rows.forEach(r=> h+='<tr><td>'+esc(playerName(r.id))+'</td><td>'+r.best+'</td><td class="'+(r.cur>0?"lead":"")+'">'+r.cur+'</td></tr>');
-  return h+'</tbody></table></div>';
+  let h='<table class="score pt"><thead><tr><th>Name</th><th>Längste</th><th>Aktuell</th></tr></thead><tbody>';
+  rows.forEach(r=> h+='<tr><td>'+pdot(r.id)+esc(playerName(r.id))+'</td><td>'+r.best+'</td><td class="'+(r.cur>0?"lead":"")+'">'+r.cur+'</td></tr>');
+  return h+'</tbody></table>';
 }
 function headToHead(rel){
   const pair={};
@@ -1961,18 +2052,35 @@ function headToHead(rel){
   });
   const list=Object.values(pair).filter(p=>p.n>1).sort((x,y)=>y.n-x.n);
   if(!list.length) return "";
-  let h='<h2>Direktvergleich</h2><div class="tablewrap"><table class="score"><thead><tr><th>Paarung</th><th>Partien</th><th>Siege</th></tr></thead><tbody>';
+  let h='<table class="score h2h"><thead><tr><th>Paarung</th><th>Partien</th><th>Siege</th></tr></thead><tbody>';
   list.forEach(p=> h+='<tr><td>'+esc(playerName(p.a))+' gegen '+esc(playerName(p.b))+'</td><td>'+p.n+'</td><td>'+p.wa+' : '+p.wb+'</td></tr>');
-  return h+'</tbody></table></div>';
+  return h+'</tbody></table>';
 }
 
+function openPerson(id){
+  const p=DB.players.find(x=>x.id===id); if(!p) return;
+  let h='<div class="briefhead"><div><h3>'+esc(p.name)+'</h3></div>'+closeX()+'</div><input type="text" id="pname" maxlength="18" value="'+esc(p.name)+'" aria-label="Name"><div class="swatches">';
+  PCOLORS.forEach(c=> h+='<button data-act="pcolor" data-id="'+id+'" data-v="'+c+'" class="'+(p.color===c?"on":"")+'" style="background:'+c+'" aria-label="Farbe"></button>');
+  openSheet(h+'</div><div class="btnrow"><button class="btn danger" data-act="delp" data-id="'+id+'">Löschen</button><button class="btn accent" data-act="savep" data-id="'+id+'">Fertig</button></div>');
+}
+function keepName(id){ const p=DB.players.find(x=>x.id===id), i=document.getElementById("pname"); if(p&&i&&i.value.trim()) p.name=i.value.trim(); save(); }
+/* Löschen ohne Nachfrage, dafür kurz zurückholbar */
+let toastTimer=null;
+function toast(text, undo){
+  const t=document.getElementById("toast"); clearTimeout(toastTimer);
+  t.innerHTML='<div><span>'+esc(text)+'</span><button>Rückgängig</button></div>';
+  t.className = document.querySelector(".navbar,.actionbar") ? "up" : "";
+  t.querySelector("button").onclick=()=>{ hideToast(); undo(); save(); };
+  toastTimer=setTimeout(hideToast,7000);
+}
+function hideToast(){ clearTimeout(toastTimer); document.getElementById("toast").innerHTML=""; }
 function viewPlayers(){
   let h='<div class="card"><div class="row"><input type="text" id="newname2" placeholder="Neuer Name" maxlength="18"><button class="btn small" data-act="addplayer2">Anlegen</button></div></div>';
   if(!DB.players.length) return h+'<div class="empty">Noch niemand angelegt.</div>';
   DB.players.forEach(p=>{
     const n=DB.matches.filter(m=>m.playerIds.includes(p.id)).length;
     const w=DB.matches.filter(m=>m.winnerIds.includes(p.id)).length;
-    h+='<div class="hist"><div class="txt"><div class="g">'+esc(p.name)+'</div><div class="d">'+(n?n+(n===1?' Partie, ':' Partien, ')+w+(w===1?' Sieg':' Siege'):'noch nicht gespielt')+'</div></div><button class="x" data-act="renamep" data-id="'+p.id+'">✎</button><button class="x" data-act="delp" data-id="'+p.id+'">×</button></div>';
+    h+='<button class="hist who3" data-act="person" data-id="'+p.id+'">'+pdot(p.id)+'<span class="txt"><span class="g">'+esc(p.name)+'</span><span class="d">'+(n?n+(n===1?' Partie, ':' Partien, ')+w+(w===1?' Sieg':' Siege'):'noch nicht gespielt')+'</span></span><span class="muted">›</span></button>';
   });
   return h;
 }
@@ -1987,6 +2095,7 @@ function viewData(){
     }
   }
   let h='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">App</div><div class="tiny">Version '+APP_VERSION+'</div>'+d+'<div class="btnrow"><button class="btn outline" data-act="checkupdate">Nach Update suchen</button>'+(updateReady?'<button class="btn accent" data-act="applyupdate">Version '+esc(updateReady)+' laden</button>':'')+'</div></div>';
+  h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:9px">Aussehen</div><div class="chips">'+[["auto","Wie das Handy"],["light","Hell"],["dark","Dunkel"]].map(o=>'<button class="chip'+(DB.theme===o[0]?" on":"")+'" data-act="theme" data-v="'+o[0]+'">'+o[1]+'</button>').join("")+'</div></div>';
   h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:5px">Sicherung</div><div class="tiny">'+DB.matches.length+(DB.matches.length===1?' Partie, ':' Partien, ')+DB.players.length+' Leute, gespeichert nur in diesem Browser.'+(DB.lastExport?' Zuletzt gesichert am '+fmtDate(DB.lastExport)+(unsaved().length?', seitdem '+unsaved().length+' neu':'')+'.':' Noch nie gesichert.')+'</div><div class="btnrow"><button class="btn outline" data-act="export">Exportieren</button><button class="btn outline" data-act="importclick">Importieren</button></div><input type="file" id="importfile" accept="application/json" hidden></div>';
   if((DB.templates||[]).length){
     h+='<div class="card"><div class="g" style="font-weight:650;margin-bottom:7px">Eigene Spiele</div>';
@@ -2003,7 +2112,7 @@ function doImport(e){
     try{
       const d=JSON.parse(r.result);
       if(!Array.isArray(d.players)||!Array.isArray(d.matches)) throw new Error("Format passt nicht");
-      DB=migrate(d); DB.lastExport=new Date().toISOString(); save(); go("home");
+      hideToast(); DB=migrate(d); applyTheme(DB.theme); DB.lastExport=new Date().toISOString(); save(); go("home");
     }catch(err){ alert("Datei nicht lesbar: "+err.message); }
   };
   r.readAsText(f);
@@ -2262,7 +2371,9 @@ document.addEventListener("click", e=>{
     setup={game:t.id,sel:lastLineup(t.id),target:t.target,bidRule:"nomatch"}; go("setup");
   }
   else if(act==="deltpl"){
-    if(confirm("Vorlage löschen? Gespeicherte Partien bleiben erhalten.")){ DB.templates=DB.templates.filter(t=>t.id!==id); delete DB.notes[id]; save(); render(); }
+    const i=DB.templates.findIndex(t=>t.id===id), t=DB.templates[i], note=DB.notes[id];
+    DB.templates.splice(i,1); delete DB.notes[id]; save(); render();
+    toast(t.name+" gelöscht", ()=>{ DB.templates.splice(i,0,t); if(note) DB.notes[id]=note; render(); });
   }
   else if(act==="nav") go(b.getAttribute("data-view"));
   else if(act==="resume") go("play");
@@ -2280,12 +2391,21 @@ document.addEventListener("click", e=>{
   }
   else if(act==="addplayer") addPlayer(document.getElementById("newname"));
   else if(act==="addplayer2") addPlayer(document.getElementById("newname2"));
-  else if(act==="renamep"){ const p=DB.players.find(x=>x.id===id); const n=prompt("Neuer Name",p.name); if(n&&n.trim()){p.name=n.trim();save();render();} }
-  else if(act==="delp"){ const p=DB.players.find(x=>x.id===id); if(confirm(p.name+" löschen? In alten Partien bleibt der Name stehen.")){ DB.players=DB.players.filter(x=>x.id!==id); save(); render(); } }
+  else if(act==="person") openPerson(id);
+  else if(act==="pcolor"){ keepName(id); DB.players.find(x=>x.id===id).color=b.getAttribute("data-v"); save(); render(); openPerson(id); }
+  else if(act==="savep"){ keepName(id); document.getElementById("sheetroot").innerHTML=""; render(); }
+  else if(act==="delp"){
+    const i=DB.players.findIndex(x=>x.id===id), p=DB.players[i];
+    DB.players.splice(i,1); save(); document.getElementById("sheetroot").innerHTML=""; render();
+    toast(p.name+" gelöscht", ()=>{ DB.players.splice(i,0,p); render(); });
+  }
+  else if(act==="statopen"){ const k=b.getAttribute("data-k"); statOpen=statOpen===k?null:k; render(); }
+  else if(act==="histall"){ histAll=true; render(); }
+  else if(act==="theme"){ DB.theme=b.getAttribute("data-v"); save(); applyTheme(DB.theme); render(); }
   else if(act==="start") startMatch();
   else if(act==="addround") openRound(m,null);
   else if(act==="editround") openRound(m, toInt(b.getAttribute("data-i")));
-  else if(act==="undoround"){ if(confirm("Letzte Runde löschen?")){ m.rounds.pop(); m.pending=null; save(); render(); } }
+  else if(act==="undoround"){ const n=m.rounds.length, rd=m.rounds.pop(), pe=m.pending; m.pending=null; save(); render(); toast("Runde "+n+" gelöscht", ()=>{ m.rounds.push(rd); m.pending=pe; render(); }); }
   else if(act==="toggledbl"){ m.opts.doubling=!m.opts.doubling; save(); render(); }
   else if(act==="tallyadd") openTally(m,id);
   else if(act==="tallyall") openTally(m, m.playerIds[0]);
@@ -2320,9 +2440,14 @@ document.addEventListener("click", e=>{
     if(id){ addTally(m,{[id]:def(m.game).endBonus}); m.finisher=id; }
     finishMatch(m);
   }
-  else if(act==="cancel"){ if(confirm("Partie verwerfen? Die Eingaben sind dann weg.")){ DB.current=null; save(); go("home"); } }
+  else if(act==="cancel"){ DB.current=null; save(); go("home"); toast("Partie verworfen", ()=>{ DB.current=m; go("play"); }); }
   else if(act==="stattab"){ statTab=b.getAttribute("data-tab"); render(); }
-  else if(act==="delmatch"){ if(confirm("Partie löschen? Sie zählt dann auch in der Statistik nicht mehr.")){ DB.matches=DB.matches.filter(x=>x.id!==id); save(); if(view==="result") go(resultFrom); else render(); } }
+  else if(act==="delmatch"){
+    const i=DB.matches.findIndex(x=>x.id===id); if(i<0) return;
+    const r=DB.matches[i], was=view;
+    DB.matches.splice(i,1); save(); if(was==="result") go(resultFrom); else render();
+    toast("Partie gelöscht", ()=>{ DB.matches.splice(i,0,r); if(was==="result") go("result",id); else render(); });
+  }
   else if(act==="export") exportData();
   else if(act==="cards") go("cards");
   else if(act==="deck"){ DB.deck=b.getAttribute("data-v"); save(); render(); }
@@ -2335,11 +2460,12 @@ document.addEventListener("click", e=>{
   else if(act==="importclick") document.getElementById("importfile").click();
   else if(act==="checkupdate") checkUpdate(true);
   else if(act==="applyupdate") applyUpdate();
-  else if(act==="reset"){ if(confirm("Wirklich alles löschen?")&&confirm("Sicher? Das lässt sich nicht rückgängig machen.")){ DB=migrate({}); save(); go("home"); } }
+  else if(act==="reset"){ if(confirm("Wirklich alles löschen?")&&confirm("Sicher? Das lässt sich nicht rückgängig machen.")){ hideToast(); DB=migrate({}); applyTheme("auto"); save(); go("home"); } }
 });
 
 /* ============ Start ============ */
 load();
+matchMedia("(prefers-color-scheme: light)").addEventListener("change",()=>{ if(DB.theme==="auto"){ applyTheme("auto"); if(!Pad.cfg && !document.querySelector(".sheet")) render(); } });
 if(DB.current) view="play";
 render();
 checkUpdate(false);
