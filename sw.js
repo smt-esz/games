@@ -1,7 +1,7 @@
 /* Punkteblock Service Worker
    Beim Ausliefern einer neuen Version: VERSION hier und APP_VERSION in index.html gleich hochzählen.
    Start immer aus dem Speicher, das Netz wird erst danach im Hintergrund gefragt. */
-const VERSION = "3.0.1";
+const VERSION = "3.0.2";
 const CACHE = "punkteblock-" + VERSION;
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 

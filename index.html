@@ -290,6 +290,8 @@ table.score.pt tbody tr:last-child td{border-bottom:none}
 .hist .txt{flex:1;min-width:0}
 .hist .g{font-weight:600;font-size:14.5px}
 .hist .d{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist .x svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dropbtn{display:block;margin:22px auto 0;padding:12px 18px;font-size:15px;font-weight:600;color:var(--danger)}
 .hist .x{color:var(--muted);font-size:17px;padding:5px 7px}
 .empty{text-align:center;padding:26px 16px;color:var(--muted);font-size:14px;border:1px dashed var(--line);border-radius:16px}
 .tabs{display:flex;gap:6px;margin-bottom:13px;overflow-x:auto;scrollbar-width:none}
@@ -314,7 +316,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);
 <div id="bar"></div>
 <div id="sheetroot"></div>
 <script>
-const APP_VERSION = "3.0.1";
+const APP_VERSION = "3.0.2";
 
 /* ============ Speicher und Migration ============ */
 const KEY = "punkteblock.v1";
@@ -1243,7 +1245,7 @@ function render(){
   if(view==="home"){ setAccent("#3FA9E0"); title.textContent="Punkteblock"; html=viewHome(); }
   else if(view==="cards"){ setAccent("#D9B45B"); title.textContent="Kartenspiele"; html=viewCards(); }
   else if(view==="setup"){ const g=def(setup.game); setAccent(g.accent); title.textContent=g.name; html=viewSetup(); barhtml=barSetup(); }
-  else if(view==="play"){ if(!m) return go("home"); setAccent(def(m.game).accent); title.textContent=def(m.game).name; html=viewPlay(m); barhtml=barPlay(m); }
+  else if(view==="play"){ if(!m) return go("home"); setAccent(def(m.game).accent); title.textContent=def(m.game).name; html=viewPlay(m)+'<button class="dropbtn" data-act="cancel">Partie verwerfen</button>'; barhtml=barPlay(m); }
   else if(view==="result"){ const r=DB.matches.find(x=>x.id===viewArg); if(!r) return go("home"); setAccent(def(r.game).accent); title.textContent="Ergebnis"; html=viewResult(r); barhtml=barResult(r); }
   else if(view==="stats"){ setAccent("#8A93A0"); title.textContent="Statistik"; html=viewStats(); }
   else if(view==="players"){ setAccent("#8A93A0"); title.textContent="Leute"; html=viewPlayers(); }
@@ -1429,6 +1431,7 @@ function viewResult(r){
   }
   h+=matchDetail(r,g);
   h+='<div class="tiny" style="margin-top:12px">'+fmtDate(r.date)+'</div>';
+  h+='<button class="dropbtn" data-act="delmatch" data-id="'+r.id+'">Partie löschen</button>';
   return h;
 }
 /* Verlauf einer gespeicherten Partie, nur zum Ansehen */
@@ -1538,7 +1541,7 @@ function openMenu(m){
   if(n) rows.push(["editround","Runde "+n+" korrigieren","",' data-i="'+(n-1)+'"'],["undoround","Runde "+n+" löschen",""]);
   if((m.games||[]).length) rows.push(["undogame","Letztes Spiel zurücknehmen",""]);
   if(m.game==="skyjo") rows.push(["toggledbl","Punkte verdoppeln",m.opts.doubling?"ja":"nein"]);
-  rows.push(["order",m.mode==="wizard"?"Reihenfolge und Geber":"Reihenfolge ändern",""],["cancel","Partie verwerfen","",'',"bad"]);
+  rows.push(["order",m.mode==="wizard"?"Reihenfolge und Geber":"Reihenfolge ändern",""]);
   let h='<div class="briefhead"><div><h3>'+esc(g.name)+'</h3></div>'+closeX()+'</div><div id="menusheet">';
   rows.forEach((o,i)=> h+='<button class="menurow'+(i?"":" first")+(o[4]?" "+o[4]:"")+'" data-act="'+o[0]+'"'+(o[3]||"")+'><span>'+o[1]+'</span><span class="v">'+o[2]+'</span></button>');
   openSheet(h+'</div>');
@@ -1911,7 +1914,7 @@ function viewStats(){
   rel.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
     const g=def(r.game);
     const sc=(r.totals&&r.winnerIds[0]!==undefined&&r.totals[r.winnerIds[0]]!==undefined)?" · "+r.totals[r.winnerIds[0]]:"";
-    h+='<div class="hist"><span class="dot" style="background:'+g.accent+'"></span><div class="txt" data-act="openmatch" data-id="'+r.id+'"><div class="g">'+esc(g.name)+'</div><div class="d">'+fmtDate(r.date)+' · '+esc(r.winnerIds.map(playerName).join(" und "))+esc(sc)+'</div></div><button class="x" data-act="delmatch" data-id="'+r.id+'">×</button></div>';
+    h+='<div class="hist"><span class="dot" style="background:'+g.accent+'"></span><div class="txt" data-act="openmatch" data-id="'+r.id+'"><div class="g">'+esc(g.name)+'</div><div class="d">'+fmtDate(r.date)+' · '+esc(r.winnerIds.map(playerName).join(" und "))+esc(sc)+'</div></div><button class="x" data-act="delmatch" data-id="'+r.id+'" aria-label="Partie löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></button></div>';
   });
   return h;
 }
@@ -2306,7 +2309,7 @@ document.addEventListener("click", e=>{
   }
   else if(act==="cancel"){ if(confirm("Partie verwerfen? Die Eingaben sind dann weg.")){ DB.current=null; save(); go("home"); } }
   else if(act==="stattab"){ statTab=b.getAttribute("data-tab"); render(); }
-  else if(act==="delmatch"){ if(confirm("Partie löschen?")){ DB.matches=DB.matches.filter(x=>x.id!==id); save(); render(); } }
+  else if(act==="delmatch"){ if(confirm("Partie löschen? Sie zählt dann auch in der Statistik nicht mehr.")){ DB.matches=DB.matches.filter(x=>x.id!==id); save(); if(view==="result") go(resultFrom); else render(); } }
   else if(act==="export") exportData();
   else if(act==="cards") go("cards");
   else if(act==="deck"){ DB.deck=b.getAttribute("data-v"); save(); render(); }
